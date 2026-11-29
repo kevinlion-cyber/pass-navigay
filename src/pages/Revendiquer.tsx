@@ -87,7 +87,9 @@ export default function Revendiquer() {
           ) : !user ? (
             <div className="space-y-3">
               <p className="text-sm text-gray-600 dark:text-gray-400">
-                C'est votre établissement ? Connectez-vous (ou créez un compte) pour le revendiquer et le gérer.
+                Cette fiche a été créée automatiquement par Pass Navigay, à partir d'informations publiques. C'est votre
+                établissement ? Connectez-vous (ou créez un compte) pour la revendiquer : vous pourrez ensuite la modifier et la
+                personnaliser pour les membres de l'appli.
               </p>
               <div className="flex flex-col gap-2">
                 <Link to={`/connexion?redirect=/revendiquer/${estab.id}`} className="btn-primary w-full text-center">Se connecter</Link>
@@ -97,7 +99,9 @@ export default function Revendiquer() {
           ) : (
             <div className="space-y-3">
               <p className="text-sm text-gray-600 dark:text-gray-400">
-                En revendiquant cette fiche, vous en deviendrez le gestionnaire après validation par notre équipe (via votre e-mail <strong>{profile?.email || user.email}</strong>).
+                Cette fiche a été créée automatiquement par Pass Navigay, à partir d'informations publiques. En la revendiquant,
+                vous en deviendrez le gestionnaire après validation par notre équipe (via votre e-mail <strong>{profile?.email || user.email}</strong>),
+                et vous pourrez la modifier et la personnaliser : textes, photos, horaires…
               </p>
               <button onClick={submit} disabled={submitting} className="btn-primary w-full flex items-center justify-center gap-2">
                 {submitting && <Loader2 size={16} className="animate-spin" />} Revendiquer cette fiche
