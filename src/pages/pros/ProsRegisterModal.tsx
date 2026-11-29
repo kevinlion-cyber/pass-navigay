@@ -437,7 +437,8 @@ export default function ProsRegisterModal({ onClose, onSwitchToLogin, intentionP
           )}
           {step === 2 && (
             <RegisterStep2 data={step2} onChange={setStep2} onNext={() => setStep(3)} onPrev={() => setStep(1)}
-              onReprendre={(id) => { onClose(); navigate(`/revendiquer/${id}`); }} />
+              onReprendre={(id) => { onClose(); navigate(`/revendiquer/${id}`); }}
+              emailGerant={step1.email} telephoneGerant={step1.phone} />
           )}
           {step === 3 && (
             <RegisterStep3 data={step3} onChange={setStep3} onPrev={() => setStep(2)} onSubmit={() => {
