@@ -3,7 +3,7 @@ import { Sparkles, Check, X, ExternalLink, Star, Pencil, RefreshCw, Plus, Eye, S
 import toast from 'react-hot-toast';
 import { draftIdsToPublish, publishDraftIds } from '../../lib/publishDrafts';
 import { supabase } from '../../lib/supabase';
-import { fichesPhotoUrl } from '../../lib/fichesPhoto';
+import { fichesPhotoUrl, ImageAdmin } from '../../lib/fichesPhoto';
 import { useCategories } from '../../contexts/CategoriesContext';
 import type { CategoryKey } from '../../lib/types';
 import ConfirmModal from '../../components/admin/ConfirmModal';
@@ -183,7 +183,7 @@ export default function AdminDrafts() {
     return (
       <button onClick={() => setLightbox(big)} className="relative w-11 h-11 rounded-lg overflow-hidden bg-primary/10 shrink-0" title="Agrandir la photo">
         <span className="absolute inset-0 flex items-center justify-center text-primary text-sm font-semibold">{d.name.charAt(0)}</span>
-        <img loading="lazy" decoding="async" src={small} alt="" className="absolute inset-0 w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+        <ImageAdmin loading="lazy" decoding="async" src={small} alt="" className="absolute inset-0 w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
       </button>
     );
   };
@@ -350,7 +350,7 @@ export default function AdminDrafts() {
 
       {lightbox && (
         <div className="fixed inset-0 z-[70] bg-black/85 flex items-center justify-center p-4" onClick={() => setLightbox(null)}>
-          <img loading="lazy" decoding="async" src={lightbox} alt="" className="max-w-full max-h-full object-contain rounded-lg" />
+          <ImageAdmin loading="lazy" decoding="async" src={lightbox} alt="" className="max-w-full max-h-full object-contain rounded-lg" />
         </div>
       )}
 
