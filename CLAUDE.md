@@ -581,6 +581,11 @@ Rapport d'audit complet : document « Audit initial PassNavigay » (Claude Docs)
 * **Avis** (migration 80, 27/11/2026) : un admin peut supprimer un avis ou tous les avis d'une fiche
   (`admin_supprimer_avis`, `admin_reinitialiser_avis`, depuis la fiche dans Admin → Établissements). Copie
   gardée un an dans `avis_supprimes`. Ne jamais supprimer d'avis directement dans la table.
+* **Charte Safe Place** (migration 82, 29/11/2026) : les établissements signent en ligne la Charte et les
+  Conditions de participation (inscription Pros étape 4, ou bandeau dans l'espace partenaire). Preuves dans
+  `signatures_pros`, badge public via `establishments.charte_signee_le` (protégée, remplie seulement par
+  `signer_documents_pro()` ou un admin). Textes et versions : `src/components/pros/DocumentsPros.tsx` — changer
+  le texte = nouvelle version, aussi dans la fonction de base.
 * **HubSpot** (migration 81, 28/11/2026) : membres Premium et établissements Pro **payants** envoyés au compte
   HubSpot IDKL (file `hubspot_sync`, tâche `pn-hubspot` toutes les 10 min, fonction autonome `hubspot-sync`,
   secret `HUBSPOT_TOKEN`). Jamais de données intimes ni de montants. Compte supprimé → effacement HubSpot.

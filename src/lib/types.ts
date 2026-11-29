@@ -92,6 +92,7 @@ export interface Establishment {
   logo_url: string | null;
   is_sponsor: boolean;
   is_verified: boolean;
+  charte_signee_le?: string | null;
   created_at: string;
   opening_hours: OpeningHours | null;
   price_level?: number | null;

@@ -5,6 +5,7 @@ import { supabase } from '../../lib/supabase';
 import ConfirmModal from '../../components/admin/ConfirmModal';
 
 interface PartnerRow {
+  charte_signee_le: string | null;
   id: string;
   name: string;
   is_pro: boolean;
@@ -56,7 +57,7 @@ export default function AdminPartners() {
     try {
       const { data } = await supabase
         .from('establishments')
-        .select('id, name, is_pro, pro_expires_at, owner_id, owner:profiles!establishments_owner_id_fkey(username)')
+        .select('id, name, is_pro, pro_expires_at, owner_id, charte_signee_le, owner:profiles!establishments_owner_id_fkey(username)')
         .not('owner_id', 'is', null)
         .order('created_at', { ascending: false });
 
@@ -66,6 +67,7 @@ export default function AdminPartners() {
         is_pro: d.is_pro,
         pro_expires_at: d.pro_expires_at,
         owner_id: d.owner_id,
+        charte_signee_le: d.charte_signee_le ?? null,
         owner_username: (d.owner as unknown as { username?: string } | null)?.username || 'Inconnu',
       }));
       setPartners(rows);
@@ -214,6 +216,7 @@ export default function AdminPartners() {
                   <th className="py-3 px-3">Établissement</th>
                   <th className="py-3 px-3">Propriétaire</th>
                   <th className="py-3 px-3">Statut</th>
+                  <th className="py-3 px-3">Charte</th>
                   <th className="py-3 px-3">Expiration</th>
                   <th className="py-3 px-3">Valeur</th>
                   <th className="py-3 px-3">Actions</th>
@@ -225,6 +228,7 @@ export default function AdminPartners() {
                     <td className="py-2.5 px-3 text-gray-900 dark:text-white font-medium">{p.name}</td>
                     <td className="py-2.5 px-3 text-gray-400">{p.owner_username}</td>
                     <td className="py-2.5 px-3">{p.is_pro ? <span className="badge-pro text-xs">Pro</span> : <span className="badge text-xs bg-gray-700 text-gray-400">Gratuit</span>}</td>
+                    <td className="py-2.5 px-3 text-xs">{p.charte_signee_le ? <span className="text-[#1a7a3a] dark:text-[#4ade80]">Signée le {formatDate(p.charte_signee_le)}</span> : <span className="text-gray-500">Non signée</span>}</td>
                     <td className="py-2.5 px-3 text-gray-500 text-xs">{p.is_pro ? formatDate(p.pro_expires_at) : '-'}</td>
                     <td className="py-2.5 px-3 text-gray-400">{p.is_pro ? '690 EUR/an' : '0 EUR'}</td>
                     <td className="py-2.5 px-3">
@@ -249,6 +253,7 @@ export default function AdminPartners() {
                   {p.is_pro ? <span className="badge-pro text-xs">Pro</span> : <span className="badge text-xs bg-gray-700 text-gray-400">Gratuit</span>}
                 </div>
                 <p className="text-xs text-gray-500">Propriétaire : {p.owner_username}</p>
+                <p className="text-xs text-gray-500">Charte : {p.charte_signee_le ? `signée le ${formatDate(p.charte_signee_le)}` : 'non signée'}</p>
                 {p.is_pro && <p className="text-xs text-gray-500">Expiration : {formatDate(p.pro_expires_at)}</p>}
                 <div className="flex items-center justify-end gap-1">
                   <a href={`/establishment/${p.id}`} target="_blank" rel="noopener noreferrer" className="p-1.5 text-gray-500 hover:text-gray-900 dark:hover:text-white"><ExternalLink size={15} /></a>

@@ -10,6 +10,8 @@ const BASE_TABS = [
   { to: '/legal/cgu', label: 'CGU' },
   { to: '/legal/confidentialite', label: 'Politique de confidentialité' },
   { to: '/legal/contact', label: 'Contact' },
+  { to: '/legal/charte', label: 'Charte Safe Place' },
+  { to: '/legal/conditions-pros', label: 'Conditions établissements' },
 ];
 
 export default function LegalLayout() {

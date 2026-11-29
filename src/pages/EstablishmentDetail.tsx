@@ -388,6 +388,20 @@ export default function EstablishmentDetail() {
           </div>
         )}
 
+        {/* Charte Safe Place signée (migration 82) : engagement volontaire, pas un label. */}
+        {establishment.charte_signee_le && (
+          <a
+            href="/legal/charte"
+            target="_blank"
+            rel="noopener"
+            className="inline-flex items-center gap-1.5 rounded-pill px-3 py-1 text-xs font-semibold text-[#1a7a3a] dark:text-[#4ade80]"
+            style={{ background: 'rgba(26,122,58,0.12)', border: '1px solid rgba(26,122,58,0.35)' }}
+            title="L'établissement a signé la Charte Safe Place PassNavigay. Engagement volontaire, pas un label officiel."
+          >
+            <BadgeCheck size={14} /> Engagé par la charte Safe Place
+          </a>
+        )}
+
         {(avgRating > 0 || avgSafety > 0) && (
           <div className="flex items-center gap-4">
             {avgRating > 0 && (

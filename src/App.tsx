@@ -66,6 +66,8 @@ const LegalCgu = lazyAvecRelance(() => import('./pages/legal/LegalCgu'));
 const LegalConfidentialite = lazyAvecRelance(() => import('./pages/legal/LegalConfidentialite'));
 const LegalContact = lazyAvecRelance(() => import('./pages/legal/LegalContact'));
 const LegalCustomPage = lazyAvecRelance(() => import('./pages/legal/LegalCustomPage'));
+const LegalCharte = lazyAvecRelance(() => import('./pages/legal/LegalCharte'));
+const LegalConditionsPros = lazyAvecRelance(() => import('./pages/legal/LegalConditionsPros'));
 const AdminLegal = lazyAvecRelance(() => import('./pages/admin/AdminLegal'));
 const PartnerLayout = lazyAvecRelance(() => import('./components/partner/PartnerLayout'));
 const PartnerDashboard = lazyAvecRelance(() => import('./pages/partner/PartnerDashboard'));
@@ -237,6 +239,8 @@ export default function App() {
               <Route path="cgu" element={<LegalCgu />} />
               <Route path="confidentialite" element={<LegalConfidentialite />} />
               <Route path="contact" element={<LegalContact />} />
+              <Route path="charte" element={<LegalCharte />} />
+              <Route path="conditions-pros" element={<LegalConditionsPros />} />
               <Route path="p/:slug" element={<LegalCustomPage />} />
             </Route>
 
