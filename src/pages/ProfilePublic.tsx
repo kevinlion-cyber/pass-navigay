@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { MessageCircle, UserPlus, Crown, Clock, Calendar, Sparkles, Heart, Star, MapPin, Zap, Music, Quote, ShieldCheck, Images } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../contexts/AuthContext';
+import { useGalerie } from '../lib/galerie';
 import type { Profile, ProfileVisibility, Establishment } from '../lib/types';
 import LoadingSpinner from '../components/ui/LoadingSpinner';
 import AuthGateModal from '../components/ui/AuthGateModal';
@@ -67,6 +68,8 @@ export default function ProfilePublic() {
   const [loading, setLoading] = useState(true);
   const [authGateOpen, setAuthGateOpen] = useState(false);
   const [premiumGateOpen, setPremiumGateOpen] = useState(false);
+  // Photos de galerie : adresses temporaires (dossier privé, migration 89).
+  const galerie = useGalerie(profile?.gallery_urls);
 
   const loadData = useCallback(async () => {
     // Un visiteur non connecté ne voit aucun membre (migration 85) : rien n'est chargé,
@@ -267,14 +270,14 @@ export default function ProfilePublic() {
       {/* Content sections */}
       <div className="px-4 space-y-4">
         {/* Galerie photos (Premium) */}
-        {profile.gallery_urls && profile.gallery_urls.length > 0 && (
+        {galerie.length > 0 && (
           <SectionCard>
             <SectionTitle icon={<Images size={16} className="text-[#a855f7]" />}>
               Galerie
             </SectionTitle>
             <div className="grid grid-cols-3 gap-2">
-              {profile.gallery_urls.map((url) => (
-                <a key={url} href={url} target="_blank" rel="noreferrer" className="block aspect-square rounded-lg overflow-hidden">
+              {galerie.map(({ entree, url }) => (
+                <a key={entree} href={url} target="_blank" rel="noreferrer" className="block aspect-square rounded-lg overflow-hidden">
                   <img loading="lazy" decoding="async" src={url} alt="" className="w-full h-full object-cover hover:scale-105 transition-transform" />
                 </a>
               ))}

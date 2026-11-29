@@ -321,3 +321,11 @@ Constats A10, A11. Migration `88_notifications_discretes.sql`. Fonctions à red�
 - **A10** — notification de message neutre par défaut (« Pass Navigay — Tu as reçu un nouveau message. », ni nom ni texte, car visible sur l'écran verrouillé). Nouveau réglage dans le profil : « Montrer l'expéditeur et le début du message » (`profiles.notify_apercu`, non par défaut), avec un avertissement. `notify_messages` n'est plus « oui » par défaut ; remis à « non » pour les comptes sans appareil abonné (le réglage affiché correspond enfin à la réalité).
 - **A11** — photos du proxy Google admin : plus aucun jeton dans l'adresse. Les images sont demandées avec l'en-tête Authorization puis affichées depuis la mémoire du navigateur (`src/lib/fichesPhoto.tsx`, composant `ImageAdmin`). `fiches-photo` n'accepte plus `?token=`.
 - Tests : migration relancée deux fois sur base locale ; page Admin → Fiches auto sur copie locale (image reçue avec l'en-tête, adresse sans jeton) ; réglage d'aperçu dans le profil ; typecheck, lint, build.
+
+### R34 — Audit externe, lot 5 : galeries Premium privées (29/11/2026)
+Constat A04. Migration `89_galeries_privees.sql`, retour arrière `89_retour_arriere.sql`. Fonctions à redéployer : `delete-account`, `comptes-inactifs`.
+- Nouveau dossier de stockage **privé** `galeries` (5 Mo par photo, JPEG/PNG/WebP). Ajout : membre Premium, dans son dossier. Lecture (adresses temporaires d'une heure) : le membre, les Premium non bloqués, les admins — même règle que `public_profiles`.
+- `profiles.gallery_urls` contient désormais des chemins (`<id>/<fichier>`) ; affichage via `useGalerie()` (`src/lib/galerie.ts`). Toute autre adresse (externe) est ignorée.
+- Anciennes photos (dossier public `avatars`) : déplacées automatiquement dans `galeries` à la prochaine visite du membre sur son profil, puis supprimées du dossier public. La vérification de la migration affiche combien il en reste.
+- Suppression de compte (volontaire ou inactivité) : le dossier `galeries` du membre est aussi vidé.
+- Tests : règles de stockage sur base locale (visiteur, gratuit, Premium, Premium bloqué, admin ; ajout dans le dossier d'un autre refusé) ; migration relancée deux fois ; écrans sur copie locale (profil d'un autre membre : 2 photos en adresses temporaires, adresse externe ignorée ; déplacement d'une ancienne photo) ; typecheck, lint, build.
