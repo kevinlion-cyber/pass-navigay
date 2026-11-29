@@ -134,7 +134,9 @@ async function envoyerMembre(svc: SupabaseClient, l: Ligne) {
     .select("id,email,prenom,nom,is_premium,premium_expires_at,premium_billing_interval,stripe_customer_id")
     .eq("id", l.cible_id).maybeSingle();
   if (!p || !p.email) return { ignore: "membre introuvable ou sans e-mail" };
-  if (!p.stripe_customer_id && !l.hubspot_contact_id) return { ignore: "jamais payant" };
+  // « A déjà payé » = une formule d'abonnement a été enregistrée par Stripe (le client Stripe
+  // seul ne suffit plus : il est créé dès l'ouverture du paiement, avant de payer — lot 3).
+  if (!p.premium_billing_interval && !l.hubspot_contact_id) return { ignore: "jamais payant" };
   const enCours = actif(p.is_premium, p.premium_expires_at);
   const contact = await upsertContact(p.email, {
     firstname: p.prenom || "", lastname: p.nom || "", pn_membre_id: p.id,

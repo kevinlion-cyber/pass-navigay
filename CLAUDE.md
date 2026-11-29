@@ -602,9 +602,13 @@ Rapport d'audit complet : document « Audit initial PassNavigay » (Claude Docs)
 * **Effacements et Charte** (migration 86, 29/11/2026, audit externe lot 2) : `hubspot_contacts` = toute personne
   envoyée à HubSpot (effacement à la suppression du compte). Badge Charte retiré à chaque changement de gérant
   (`pn_charte_nouveau_gerant`), une signature par gérant. `claim-approve` autonome, nom échappé dans l'e-mail.
+* **Paiements** (migration 87, 29/11/2026, audit externe lot 3) : cases obligatoires vérifiées par le serveur,
+  preuve dans `acceptations_paiement` (5 ans) ; un client Stripe par membre (`profiles.stripe_customer_id`, créé
+  dès l'ouverture du paiement) et par établissement ; refus si abonnement en cours ; sessions ouvertes fermées ;
+  retour du portail limité à passnavigay.com. « A déjà payé » = `premium_billing_interval` renseigné.
 * **Recherche** : `src/lib/recherche.ts` (`motifRecherche`) pour tout filtre `or(...)` construit avec un texte tapé.
 
-Tâches planifiées (pg_cron) : `pn-expire-offres` (3 h 15 UTC), `pn-purge-rgpd` (3 h 45 UTC), `pn-purge-avis-supprimes` (3 h 50 UTC), `pn-hubspot` (toutes les 10 min, si besoin).
+Tâches planifiées (pg_cron) : `pn-expire-offres` (3 h 15 UTC), `pn-purge-rgpd` (3 h 45 UTC), `pn-purge-avis-supprimes` (3 h 50 UTC), `pn-purge-acceptations` (3 h 55 UTC), `pn-hubspot` (toutes les 10 min, si besoin).
 
 Restent à traiter : relecture juridique de la politique de confidentialité et des conditions de vente,
 analyse d'impact (AIPD) et registre des traitements, médiateur de la consommation,

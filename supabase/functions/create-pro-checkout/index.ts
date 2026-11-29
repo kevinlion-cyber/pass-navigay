@@ -76,6 +76,15 @@ async function prixMensuelFixe(stripe: Stripe, lookupKey: string, ancienNomProdu
   return cree.id;
 }
 
+// ----- Audit externe, lot 3 (29/11/2026) -----
+// A08 : l'acceptation des Conditions de participation et de vente est OBLIGATOIRE côté
+//       serveur, et la preuve est gardée en base (table acceptations_paiement).
+// A07 : refus si l'établissement a déjà un abonnement Pro en cours ; un seul client Stripe
+//       par établissement, réutilisé ; paiements laissés ouverts annulés avant d'en ouvrir un.
+const VERSION_CASE = "paiement-pro-2026-11-29";
+const TEXTE_CASE = "J'accepte les Conditions de participation (dont les règles de résiliation du Pass Pro mensuel et annuel) et les Conditions de vente.";
+const STATUTS_EN_COURS = ["active", "trialing", "past_due", "unpaid", "incomplete"];
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { status: 200, headers: corsHeaders });
@@ -92,16 +101,23 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: "Unauthorized" }, 401);
     }
 
-    const { establishmentId, billingInterval, cgvAcceptees } = await req.json().catch(() => ({}));
-    if (!establishmentId) {
+    const { establishmentId, billingInterval, cgvAcceptees, navigateur } = await req.json().catch(() => ({}));
+    if (!establishmentId || typeof establishmentId !== "string") {
       return jsonResponse({ error: "establishmentId is required" }, 400);
     }
+    if (cgvAcceptees !== true) {
+      return jsonResponse({
+        error: "Veuillez accepter les Conditions de participation et de vente pour continuer.",
+        code: "conditions_requises",
+      }, 400);
+    }
+    const intervalle = billingInterval === "monthly" ? "monthly" : "yearly";
 
     // L'appelant doit être propriétaire de l'établissement.
     const admin = serviceClient();
     const { data: establishment } = await admin
       .from("establishments")
-      .select("id, owner_id")
+      .select("id, owner_id, stripe_customer_id, stripe_subscription_id")
       .eq("id", establishmentId)
       .maybeSingle();
 
@@ -110,12 +126,54 @@ Deno.serve(async (req: Request) => {
     }
 
     const stripe = new Stripe(stripeKey, { apiVersion: "2023-10-16" });
-    const appUrl = Deno.env.get("APP_URL") || "https://passnavigay.com";
+    const dejaAbonne = {
+      error: "Cet établissement a déjà un abonnement Pro en cours. Vous pouvez le gérer depuis « Gérer mon abonnement ».",
+      code: "deja_abonne",
+    };
 
+    // 1. Abonnement déjà enregistré sur la fiche.
+    if (establishment.stripe_subscription_id) {
+      try {
+        const sub = await stripe.subscriptions.retrieve(establishment.stripe_subscription_id);
+        if (STATUTS_EN_COURS.includes(sub.status)) return jsonResponse(dejaAbonne, 409);
+      } catch (e) {
+        console.warn("Abonnement enregistré introuvable :", e instanceof Error ? e.message : e);
+      }
+    }
+
+    // 2. Client Stripe de l'établissement : réutilisé, ou créé une seule fois.
+    let customerId: string | null = establishment.stripe_customer_id;
+    if (customerId) {
+      try {
+        const c = await stripe.customers.retrieve(customerId);
+        if ("deleted" in c && c.deleted) customerId = null;
+      } catch {
+        customerId = null;
+      }
+    }
+    if (!customerId) {
+      const c = await stripe.customers.create(
+        { email: user.email, metadata: { pn_establishment_id: establishmentId, pn_user_id: user.id } },
+        { idempotencyKey: `pn-etab-${establishmentId}` },
+      );
+      customerId = c.id;
+      const { error } = await admin.from("establishments").update({ stripe_customer_id: c.id }).eq("id", establishmentId);
+      if (error) console.error("Enregistrement du client Stripe impossible :", error.message);
+    }
+
+    // 3. Abonnement en cours chez ce client (payé depuis un autre onglet, par exemple).
+    const subs = await stripe.subscriptions.list({ customer: customerId, status: "all", limit: 20 });
+    if (subs.data.some((x) => STATUTS_EN_COURS.includes(x.status))) return jsonResponse(dejaAbonne, 409);
+
+    // 4. Paiement déjà ouvert dans un autre onglet : fermé avant d'en ouvrir un nouveau.
+    const ouverts = await stripe.checkout.sessions.list({ customer: customerId, status: "open", limit: 10 });
+    for (const o of ouverts.data) {
+      try { await stripe.checkout.sessions.expire(o.id); } catch { /* déjà terminé entre-temps */ }
+    }
 
     let priceId: string;
     try {
-      priceId = billingInterval === "monthly"
+      priceId = intervalle === "monthly"
         ? await prixMensuelFixe(stripe, "pn_pro_mensuel", "Pass Pro Mensuel", MONTHLY_AMOUNT)
         : await prixVerifie(stripe, PRO_YEARLY_PRICE_ID, YEARLY_AMOUNT, "year");
     } catch (e) {
@@ -124,26 +182,39 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: "Le paiement est momentanément indisponible. Réessayez dans quelques minutes." }, 503);
     }
 
+    // Preuve de l'accord, horodatée par le serveur, AVANT d'ouvrir le paiement.
+    const { data: preuve, error: ePreuve } = await admin.from("acceptations_paiement").insert({
+      user_id: user.id, objet: "pro", formule: intervalle, establishment_id: establishmentId,
+      version: VERSION_CASE, texte: TEXTE_CASE, email: user.email,
+      navigateur: typeof navigateur === "string" ? navigateur.slice(0, 300) : (req.headers.get("user-agent") ?? "").slice(0, 300),
+    }).select("id, accepte_le").single();
+    if (ePreuve || !preuve) {
+      console.error("Preuve d'accord non enregistrée :", ePreuve?.message);
+      return jsonResponse({ error: "Le paiement est momentanément indisponible. Réessayez dans quelques minutes." }, 503);
+    }
+
+    const appUrl = Deno.env.get("APP_URL") || "https://passnavigay.com";
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",
       payment_method_types: ["card"],
-      customer_email: user.email,
+      customer: customerId,
+      client_reference_id: establishmentId,
       line_items: [{ price: priceId, quantity: 1 }],
-      // /partner/subscription n'existe pas : le pro tombait sur une page vide après paiement.
       success_url: `${appUrl}/pros/abonnement?status=success`,
       cancel_url: `${appUrl}/pros/abonnement?status=cancelled`,
-      metadata: { establishmentId, billingInterval: billingInterval || "yearly" },
-      // Preuve (27/11/2026) : le partenaire a accepté les conditions de vente.
+      metadata: { establishmentId, billingInterval: intervalle, acceptation_id: preuve.id },
       subscription_data: {
         metadata: {
           establishmentId,
-          cgv_acceptees: cgvAcceptees === true ? "oui" : "non",
-          conditions_version: "2026-11-27",
-          accord_le: new Date().toISOString(),
+          cgv_acceptees: "oui",
+          conditions_version: VERSION_CASE,
+          accord_le: preuve.accepte_le,
+          acceptation_id: preuve.id,
         },
       },
     });
 
+    await admin.from("acceptations_paiement").update({ stripe_session_id: session.id }).eq("id", preuve.id);
     return jsonResponse({ url: session.url });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unknown error";
