@@ -300,3 +300,8 @@ Constats A12, A14, A15, A16, A17. Migration `86_effacements_charte.sql`, retour 
 - **A16** — e-mail « votre page est validée » : nom de la fiche neutralisé (pas de code HTML possible) ; `claim-approve` rendue autonome.
 - **A17** — suppression de compte (volontaire ou inactivité) : fichiers lus page par page (plus de limite à 1 000), sous-dossiers traités après lecture, 3 essais par lot, fichiers restants signalés dans les journaux.
 - Tests : migration et retour arrière sur base locale (signatures de deux gérants successifs, badge, effacement d'un gérant détaché) ; fonction HubSpot avec faux HubSpot ; suppression de fichiers sur faux stockage (2 503 fichiers, dossiers intercalés, panne) ; vérification des types des 5 fonctions ; typecheck, lint, build.
+
+### R31 — Économie de crédits Netlify (29/11/2026)
+- Constat (tableau Netlify, période du 25/11 au 24/12) : 1 116 crédits sur 3 000 consommés en 5 jours, dont 1 110 pour 74 mises en ligne (15 crédits chacune). Recharge automatique désactivée : pas de surfacturation possible, mais site mis en pause si les crédits tombent à zéro.
+- `netlify.toml` : règle `ignore` — pas de reconstruction quand seuls `supabase/`, des fichiers `.md` ou `.github/` changent. Construit normalement si la comparaison est impossible ou en cas de redéploiement de la même version.
+- Tests : commande rejouée sur l'historique (fusions des lots 1 et 2 → construites ; modification de documents + migration seulement → ignorée ; référence absente ou identique → construite).

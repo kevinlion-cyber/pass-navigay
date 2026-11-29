@@ -2,6 +2,15 @@
 # programmatiques ville/catégorie en vraie HTML, et injecte les balises meta des
 # fiches. Le reste du SPA passe par le fallback /* -> /index.html (public/_redirects).
 
+# Économie de crédits Netlify (29/11/2026) : chaque mise en ligne coûte 15 crédits.
+# Si une modification ne touche QUE des fichiers qui ne font pas partie du site
+# (migrations et fonctions Supabase, documents .md, contrôles GitHub), Netlify ne
+# reconstruit pas le site. Règle : « git diff --quiet » répond 0 (= ne pas construire)
+# quand rien n'a changé en dehors de ces dossiers. Si la comparaison est impossible
+# (premier déploiement, même version, redéploiement manuel…), le site est construit normalement.
+[build]
+  ignore = "[ -n \"$CACHED_COMMIT_REF\" ] && [ \"$CACHED_COMMIT_REF\" != \"$COMMIT_REF\" ] && git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- . ':(exclude)supabase' ':(exclude)*.md' ':(exclude).github'"
+
 [[edge_functions]]
   path = "/sitemap.xml"
   function = "seo"
