@@ -206,6 +206,7 @@ Deno.serve(async (req: Request) => {
 
     // Fichiers : photo de profil et galerie, visuels des établissements.
     let fichiersRestants = await removeFolder(svc, "avatars", uid);
+    fichiersRestants += await removeFolder(svc, "galeries", uid); // galerie privée des Premium (migration 89)
     for (const bucket of ["establishment-logos", "establishment-banners", "establishment-photos", "event-images", "promo-images"]) {
       fichiersRestants += await removeFolder(svc, bucket, uid);
       for (const id of estIds) fichiersRestants += await removeFolder(svc, bucket, id);

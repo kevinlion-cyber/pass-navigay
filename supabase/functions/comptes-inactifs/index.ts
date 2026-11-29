@@ -109,6 +109,7 @@ async function supprimerCompte(svc: SupabaseClient, stripe: Stripe | null, uid: 
   }
 
   let restants = await viderDossier(svc, "avatars", uid);
+  restants += await viderDossier(svc, "galeries", uid); // galerie privée des Premium (migration 89)
   for (const b of ["establishment-logos", "establishment-banners", "establishment-photos", "event-images", "promo-images"]) {
     restants += await viderDossier(svc, b, uid);
     for (const id of ids) restants += await viderDossier(svc, b, id);

@@ -295,6 +295,7 @@ Clés : `disclaimer_text`, `onboarding_title`, `onboarding_text`, `maintenance_m
 ### Storage buckets (tous publics en lecture)
 
 `avatars`, `establishment-logos`, `establishment-banners`, `establishment-photos`, `event-images`, `promo-images`.
+Exception : `galeries` (privé, migration 89) pour les galeries des membres Premium.
 
 ### RLS
 
@@ -609,6 +610,9 @@ Rapport d'audit complet : document « Audit initial PassNavigay » (Claude Docs)
 * **Vie privée appareil** (migration 88, 29/11/2026, audit externe lot 4) : notification de message neutre par défaut,
   aperçu seulement si `profiles.notify_apercu` ; jamais de jeton dans une adresse (`ImageAdmin` / `fetchFichesPhoto`
   pour le proxy `fiches-photo`, qui n'accepte plus que l'en-tête Authorization).
+* **Galeries privées** (migration 89, 29/11/2026, audit externe lot 5) : photos de galerie Premium dans le dossier
+  privé `galeries` ; `gallery_urls` = chemins ; affichage par adresses temporaires (`useGalerie`). Ne jamais remettre
+  une galerie de membre dans un dossier public.
 * **Recherche** : `src/lib/recherche.ts` (`motifRecherche`) pour tout filtre `or(...)` construit avec un texte tapé.
 
 Tâches planifiées (pg_cron) : `pn-expire-offres` (3 h 15 UTC), `pn-purge-rgpd` (3 h 45 UTC), `pn-purge-avis-supprimes` (3 h 50 UTC), `pn-purge-acceptations` (3 h 55 UTC), `pn-hubspot` (toutes les 10 min, si besoin).

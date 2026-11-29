@@ -1,9 +1,10 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ImagePlus, X, Loader2, Images } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 import type { Profile } from '../../lib/types';
+import { BUCKET_GALERIE, estAncienneAdresse, estChemin, useGalerie } from '../../lib/galerie';
 
 const MAX_PHOTOS = 8;
 
@@ -13,6 +14,37 @@ export default function ProfileGallery({ profile }: { profile: Profile }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const gallery = profile.gallery_urls ?? [];
+  const photos = useGalerie(gallery);
+
+  // Audit externe A04 : les anciennes photos, rangées dans le dossier public « avatars »,
+  // sont déplacées une fois dans le dossier privé « galeries » quand le membre ouvre son profil.
+  const anciennes = gallery.filter(estAncienneAdresse);
+  const deplacementLance = useRef(false);
+  useEffect(() => {
+    if (!user || anciennes.length === 0 || deplacementLance.current) return;
+    deplacementLance.current = true;
+    (async () => {
+      const remplacements = new Map<string, string>();
+      for (const [i, ancienne] of anciennes.entries()) {
+        try {
+          const r = await fetch(ancienne);
+          if (!r.ok) continue;
+          const blob = await r.blob();
+          const chemin = `${user.id}/${Date.now()}_${i}.jpg`;
+          const { error } = await supabase.storage.from(BUCKET_GALERIE).upload(chemin, blob, { contentType: blob.type || 'image/jpeg' });
+          if (error) continue;
+          remplacements.set(ancienne, chemin);
+        } catch { /* on réessaiera à la prochaine visite */ }
+      }
+      if (remplacements.size === 0) return;
+      const suivante = gallery.map((e) => remplacements.get(e) ?? e);
+      const { error } = await supabase.from('profiles').update({ gallery_urls: suivante }).eq('id', user.id);
+      if (error) return;
+      const aSupprimer = [...remplacements.keys()].map((u) => u.slice(u.indexOf('/avatars/') + '/avatars/'.length).split('?')[0]);
+      await supabase.storage.from('avatars').remove(aSupprimer);
+      await refreshProfile();
+    })();
+  }, [user, anciennes, gallery, refreshProfile]);
 
   const handleFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? []);
@@ -27,14 +59,15 @@ export default function ProfileGallery({ profile }: { profile: Profile }) {
     for (let i = 0; i < Math.min(files.length, room); i++) {
       const file = files[i];
       if (!file.type.startsWith('image/')) continue;
-      const path = `${user.id}/gallery/${stamp}_${i}.jpg`;
-      const { error } = await supabase.storage.from('avatars').upload(path, file, {
+      if (file.size > 5 * 1024 * 1024) { toast.error('Photo trop lourde (5 Mo maximum).'); continue; }
+      // Dossier privé : on garde le chemin, jamais une adresse publique.
+      const path = `${user.id}/${stamp}_${i}.jpg`;
+      const { error } = await supabase.storage.from(BUCKET_GALERIE).upload(path, file, {
         contentType: file.type || 'image/jpeg',
         upsert: true,
       });
       if (error) { toast.error('Erreur lors de l’envoi d’une photo'); continue; }
-      const { data } = supabase.storage.from('avatars').getPublicUrl(path);
-      added.push(data.publicUrl);
+      added.push(path);
     }
 
     if (added.length) {
@@ -45,15 +78,15 @@ export default function ProfileGallery({ profile }: { profile: Profile }) {
     setUploading(false);
   };
 
-  const removePhoto = async (url: string) => {
+  const removePhoto = async (entree: string) => {
     if (!user) return;
-    const marker = '/avatars/';
-    const idx = url.indexOf(marker);
-    if (idx >= 0) {
-      const path = url.slice(idx + marker.length).split('?')[0];
+    if (estChemin(entree)) {
+      await supabase.storage.from(BUCKET_GALERIE).remove([entree]);
+    } else if (estAncienneAdresse(entree)) {
+      const path = entree.slice(entree.indexOf('/avatars/') + '/avatars/'.length).split('?')[0];
       await supabase.storage.from('avatars').remove([path]);
     }
-    const next = gallery.filter((u) => u !== url);
+    const next = gallery.filter((u) => u !== entree);
     const { error } = await supabase.from('profiles').update({ gallery_urls: next }).eq('id', user.id);
     if (error) { toast.error(error.message); } else { await refreshProfile(); }
   };
@@ -67,11 +100,11 @@ export default function ProfileGallery({ profile }: { profile: Profile }) {
       </div>
 
       <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
-        {gallery.map((url) => (
-          <div key={url} className="relative aspect-square rounded-lg overflow-hidden group">
+        {photos.map(({ entree, url }) => (
+          <div key={entree} className="relative aspect-square rounded-lg overflow-hidden group">
             <img loading="lazy" decoding="async" src={url} alt="" className="w-full h-full object-cover" />
             <button
-              onClick={() => removePhoto(url)}
+              onClick={() => removePhoto(entree)}
               className="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/60 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
               aria-label="Supprimer la photo"
             >
