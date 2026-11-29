@@ -92,11 +92,9 @@ export default function Members() {
       setLoading(true);
       try {
         if (!isPremium) {
-          const { count } = await supabase
-            .from('public_profiles')
-            .select('id', { count: 'exact', head: true })
-            .neq('account_type', 'pro');
-          if (!annule) { setMembers([]); setTotal(count ?? 0); }
+          // Un visiteur ne peut plus lire les profils (migration 85) : seul le nombre est public.
+          const { data: nombre } = await supabase.rpc('nombre_membres');
+          if (!annule) { setMembers([]); setTotal(typeof nombre === 'number' ? nombre : 0); }
           return;
         }
         const { liste, count } = await chargerPage(0);

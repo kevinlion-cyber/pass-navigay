@@ -52,11 +52,9 @@ export default function PartnerSubscription() {
 
   // Ouvre l'espace de facturation Stripe (portail client). C'est le seul endroit où
   // l'abonnement se gère et se résilie : on n'annule jamais un abonnement nous-mêmes.
+  // L'identifiant Stripe n'est plus lisible depuis le site (migration 85) : c'est le
+  // serveur qui répond « Aucun abonnement Stripe trouvé » s'il n'y en a pas.
   const openBillingPortal = async () => {
-    if (!establishment.stripe_customer_id) {
-      toast.error('Aucun abonnement Stripe trouvé pour cet établissement.');
-      return;
-    }
     setManageLoading(true);
     try {
       const { data: { session } } = await supabase.auth.getSession();

@@ -20,7 +20,7 @@ export default function ProfileFavorites({ userId }: ProfileFavoritesProps) {
   const load = useCallback(async () => {
     const { data } = await supabase
       .from('favorites')
-      .select('*, establishment:establishments(*)')
+      .select('*, establishment:establishments(id,slug,name,category,subcategory,city,city_slug,address,banner_url,logo_url,is_pro,is_sponsor,latitude,longitude)')
       .eq('user_id', userId)
       .order('created_at', { ascending: false });
     setFavorites((data as Favorite[]) || []);

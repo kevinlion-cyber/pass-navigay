@@ -75,7 +75,8 @@ export function useProsContent() {
     Promise.all([
       head('establishments'),
       head('events'),
-      head('public_profiles'),
+      // Profils réservés aux membres connectés (migration 85) : seul le nombre est public.
+      supabase.rpc('nombre_membres', { p_inclure_pros: true }),
       head('reviews'),
       promosHead,
     ]).then(([e, ev, m, r, p]) => {
@@ -83,7 +84,7 @@ export function useProsContent() {
       setCounts({
         establishments: e.count ?? null,
         events: ev.count ?? null,
-        members: m.count ?? null,
+        members: typeof m.data === 'number' ? m.data : null,
         reviews: r.count ?? null,
         promotions: p.count ?? null,
       });
