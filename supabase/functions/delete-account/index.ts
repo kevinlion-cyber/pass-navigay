@@ -46,21 +46,40 @@ interface SubInfo {
   cancelAtPeriodEnd: boolean;
 }
 
-// Supprime tous les fichiers sous un dossier (sous-dossiers compris). Au mieux :
-// une erreur de stockage ne doit pas bloquer la suppression du compte.
-async function removeFolder(svc: SupabaseClient, bucket: string, prefix: string, depth = 0): Promise<void> {
-  if (depth > 3) return;
-  const { data, error } = await svc.storage.from(bucket).list(prefix, { limit: 1000 });
-  if (error || !data) return;
-  const files: string[] = [];
-  for (const item of data) {
-    const path = `${prefix}/${item.name}`;
-    if (item.id === null) await removeFolder(svc, bucket, path, depth + 1); // dossier
-    else files.push(path);
+// Supprime tous les fichiers sous un dossier, sous-dossiers compris (audit externe A17).
+// Avant : seuls les 1 000 premiers fichiers étaient vus et les erreurs passaient en silence.
+// Désormais : lecture page par page, 2 nouvelles tentatives par lot, et le nombre de fichiers
+// qui n'ont pas pu être supprimés est renvoyé (et écrit dans les journaux de la fonction).
+// Une erreur de stockage ne bloque pas la suppression du compte.
+async function removeFolder(svc: SupabaseClient, bucket: string, prefix: string, depth = 0): Promise<number> {
+  if (depth > 6) { console.error(`stockage: dossier trop profond ignoré ${bucket}/${prefix}`); return 1; }
+  const fichiers: string[] = [];
+  const sousDossiers: string[] = [];
+  let restants = 0;
+  for (let offset = 0; ; offset += 1000) {
+    const { data, error } = await svc.storage.from(bucket).list(prefix, { limit: 1000, offset });
+    if (error) { console.error(`stockage: lecture impossible ${bucket}/${prefix}`, error.message); return restants + 1; }
+    if (!data?.length) break;
+    for (const item of data) {
+      const chemin = `${prefix}/${item.name}`;
+      if (item.id === null) sousDossiers.push(chemin); // traité après la lecture complète
+      else fichiers.push(chemin);
+    }
+    if (data.length < 1000) break;
   }
-  for (let i = 0; i < files.length; i += 100) {
-    await svc.storage.from(bucket).remove(files.slice(i, i + 100));
+  // Sous-dossiers vidés seulement après avoir tout lu : sinon la liste se décale pendant la lecture.
+  for (const d of sousDossiers) restants += await removeFolder(svc, bucket, d, depth + 1);
+  for (let i = 0; i < fichiers.length; i += 100) {
+    const lot = fichiers.slice(i, i + 100);
+    let ok = false;
+    for (let essai = 0; essai < 3 && !ok; essai++) {
+      const { error } = await svc.storage.from(bucket).remove(lot);
+      ok = !error;
+      if (error) console.error(`stockage: suppression ${bucket} (essai ${essai + 1})`, error.message);
+    }
+    if (!ok) restants += lot.length;
   }
+  return restants;
 }
 
 Deno.serve(async (req: Request) => {
@@ -186,11 +205,12 @@ Deno.serve(async (req: Request) => {
     }
 
     // Fichiers : photo de profil et galerie, visuels des établissements.
-    await removeFolder(svc, "avatars", uid);
+    let fichiersRestants = await removeFolder(svc, "avatars", uid);
     for (const bucket of ["establishment-logos", "establishment-banners", "establishment-photos", "event-images", "promo-images"]) {
-      await removeFolder(svc, bucket, uid);
-      for (const id of estIds) await removeFolder(svc, bucket, id);
+      fichiersRestants += await removeFolder(svc, bucket, uid);
+      for (const id of estIds) fichiersRestants += await removeFolder(svc, bucket, id);
     }
+    if (fichiersRestants) console.error(`delete-account: ${fichiersRestants} fichier(s) non supprimé(s) pour ${uid} — à nettoyer dans Storage`);
 
     // Suppression du compte : le profil suit (cascade), et avec lui favoris, avis,
     // messages, utilisations de promos, notifications — et les fiches si non conservées.

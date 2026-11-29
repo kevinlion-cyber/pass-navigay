@@ -43,17 +43,40 @@ async function envoyerEmail(cle: string, to: string, sujet: string, html: string
   }
 }
 
-async function viderDossier(svc: SupabaseClient, bucket: string, prefix: string, depth = 0): Promise<void> {
-  if (depth > 3) return;
-  const { data, error } = await svc.storage.from(bucket).list(prefix, { limit: 1000 });
-  if (error || !data) return;
+// Supprime tous les fichiers sous un dossier, sous-dossiers compris (audit externe A17).
+// Avant : seuls les 1 000 premiers fichiers étaient vus et les erreurs passaient en silence.
+// Désormais : lecture page par page, 2 nouvelles tentatives par lot, et le nombre de fichiers
+// qui n'ont pas pu être supprimés est renvoyé (et écrit dans les journaux de la fonction).
+// Une erreur de stockage ne bloque pas la suppression du compte.
+async function viderDossier(svc: SupabaseClient, bucket: string, prefix: string, depth = 0): Promise<number> {
+  if (depth > 6) { console.error(`stockage: dossier trop profond ignoré ${bucket}/${prefix}`); return 1; }
   const fichiers: string[] = [];
-  for (const item of data) {
-    const chemin = `${prefix}/${item.name}`;
-    if (item.id === null) await viderDossier(svc, bucket, chemin, depth + 1);
-    else fichiers.push(chemin);
+  const sousDossiers: string[] = [];
+  let restants = 0;
+  for (let offset = 0; ; offset += 1000) {
+    const { data, error } = await svc.storage.from(bucket).list(prefix, { limit: 1000, offset });
+    if (error) { console.error(`stockage: lecture impossible ${bucket}/${prefix}`, error.message); return restants + 1; }
+    if (!data?.length) break;
+    for (const item of data) {
+      const chemin = `${prefix}/${item.name}`;
+      if (item.id === null) sousDossiers.push(chemin); // traité après la lecture complète
+      else fichiers.push(chemin);
+    }
+    if (data.length < 1000) break;
   }
-  for (let i = 0; i < fichiers.length; i += 100) await svc.storage.from(bucket).remove(fichiers.slice(i, i + 100));
+  // Sous-dossiers vidés seulement après avoir tout lu : sinon la liste se décale pendant la lecture.
+  for (const d of sousDossiers) restants += await viderDossier(svc, bucket, d, depth + 1);
+  for (let i = 0; i < fichiers.length; i += 100) {
+    const lot = fichiers.slice(i, i + 100);
+    let ok = false;
+    for (let essai = 0; essai < 3 && !ok; essai++) {
+      const { error } = await svc.storage.from(bucket).remove(lot);
+      ok = !error;
+      if (error) console.error(`stockage: suppression ${bucket} (essai ${essai + 1})`, error.message);
+    }
+    if (!ok) restants += lot.length;
+  }
+  return restants;
 }
 
 // Même nettoyage qu'une suppression volontaire (delete-account, fiches gardées).
@@ -85,11 +108,12 @@ async function supprimerCompte(svc: SupabaseClient, stripe: Stripe | null, uid: 
     if (error) { console.error("comptes-inactifs: fiches", uid, error.message); return "erreur"; }
   }
 
-  await viderDossier(svc, "avatars", uid);
+  let restants = await viderDossier(svc, "avatars", uid);
   for (const b of ["establishment-logos", "establishment-banners", "establishment-photos", "event-images", "promo-images"]) {
-    await viderDossier(svc, b, uid);
-    for (const id of ids) await viderDossier(svc, b, id);
+    restants += await viderDossier(svc, b, uid);
+    for (const id of ids) restants += await viderDossier(svc, b, id);
   }
+  if (restants) console.error(`comptes-inactifs: ${restants} fichier(s) non supprimé(s) pour ${uid} — à nettoyer dans Storage`);
 
   const { error } = await svc.auth.admin.deleteUser(uid);
   if (error) { console.error("comptes-inactifs: suppression", uid, error.message); return "erreur"; }

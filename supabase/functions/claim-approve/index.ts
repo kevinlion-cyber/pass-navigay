@@ -1,5 +1,68 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { corsHeaders, getAuthenticatedUser, jsonResponse, serviceClient, hasAal2 } from "../_shared/auth.ts";
+// Fichier autonome (29/11/2026) : déployable depuis l'éditeur du tableau de bord Supabase.
+import { createClient, type SupabaseClient, type User } from "npm:@supabase/supabase-js@2.57.4";
+
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
+const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+
+// CORS permissif : la sécurité de ces endpoints repose sur la vérification du
+// JWT (getAuthenticatedUser), pas sur le CORS. Évite tout blocage navigateur
+// selon l'origine servie (custom domain vs sous-domaine Netlify).
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Headers":
+    "Content-Type, Authorization, X-Client-Info, Apikey",
+};
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+
+// Client service-role (bypass RLS) pour les lectures/écritures serveur de confiance.
+function serviceClient(): SupabaseClient {
+  return createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+}
+
+// Vérifie le JWT présent dans l'en-tête Authorization et renvoie l'utilisateur,
+// ou null si absent/invalide.
+async function getAuthenticatedUser(req: Request): Promise<User | null> {
+  const authHeader = req.headers.get("Authorization");
+  if (!authHeader || !authHeader.startsWith("Bearer ")) return null;
+
+  const client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    global: { headers: { Authorization: authHeader } },
+  });
+  const { data, error } = await client.auth.getUser();
+  if (error || !data.user) return null;
+  return data.user;
+}
+
+// Double authentification (24/11/2026) : vrai si la session de l'appelant a été
+// validée par le code de l'application d'authentification (niveau « aal2 »).
+// À utiliser APRÈS getAuthenticatedUser (qui vérifie la signature du jeton) :
+// on lit seulement la revendication « aal » du jeton déjà validé.
+function hasAal2(req: Request): boolean {
+  const authHeader = req.headers.get("Authorization") ?? "";
+  if (!authHeader.startsWith("Bearer ")) return false;
+  try {
+    const part = authHeader.slice(7).split(".")[1];
+    const b64 = part.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(part.length / 4) * 4, "=");
+    return JSON.parse(atob(b64)).aal === "aal2";
+  } catch {
+    return false;
+  }
+}
+
+// Le nom de la fiche vient de la base (il peut avoir été saisi par n'importe qui) :
+// il est neutralisé avant d'être mis dans l'e-mail (audit externe A16).
+function escapeHtml(s: string): string {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
 
 // Module 3 : validation d'une revendication (admin only), atomique côté serveur :
 //   1) attribue la fiche au demandeur (owner_id) + le passe en compte "pro"
@@ -63,7 +126,7 @@ Deno.serve(async (req: Request) => {
           if (prof?.email) to = prof.email;
         }
         if (to) {
-          const estName = est?.name || "votre établissement";
+          const estName = (est?.name || "votre établissement").replace(/[\r\n]+/g, " ").slice(0, 120);
           const r = await fetch("https://api.resend.com/emails", {
             method: "POST",
             headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
@@ -71,7 +134,7 @@ Deno.serve(async (req: Request) => {
               from: "Pass Navigay <bonjour@passnavigay.com>",
               to,
               subject: `${estName} — votre page est validée ✅`,
-              html: approvedHtml(estName, `${SITE}/pros/tableau-de-bord`),
+              html: approvedHtml(escapeHtml(estName), `${SITE}/pros/tableau-de-bord`),
             }),
           });
           if (r.ok) emailed = true;
