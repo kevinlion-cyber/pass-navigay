@@ -55,9 +55,10 @@ async function applySubscription(
   db: SupabaseClient,
   sub: Stripe.Subscription,
   hint: { establishmentId?: string | null; userId?: string | null } = {},
+  stripe?: Stripe,
 ) {
   const customerId = typeof sub.customer === "string" ? sub.customer : sub.customer.id;
-  const active = ACCESS_STATUSES.has(sub.status);
+  let active = ACCESS_STATUSES.has(sub.status);
 
   // 1. Établissement : par l'id fourni au paiement, sinon par l'id d'abonnement enregistré.
   let estId = hint.establishmentId ?? null;
@@ -67,6 +68,20 @@ async function applySubscription(
     check("lecture établissement", error);
     estId = est?.id ?? null;
   }
+  // (Le destinataire est trouvé avec l'abonnement reçu ; l'éventuel remplaçant est choisi ensuite.)
+  // Audit externe A07 (29/11/2026) : si cet abonnement s'arrête mais qu'un AUTRE abonnement
+  // du même client est encore en cours (doublon, changement de formule…), c'est l'autre qui
+  // compte : on ne coupe pas un accès encore payé.
+  if (!active && stripe) {
+    const autres = await stripe.subscriptions.list({ customer: customerId, status: "all", limit: 20 });
+    const enCours = autres.data.find((x) => x.id !== sub.id && ACCESS_STATUSES.has(x.status));
+    if (enCours) {
+      console.warn(`stripe-webhook: ${sub.id} arrêté, mais ${enCours.id} est encore en cours pour ${customerId}`);
+      sub = enCours;
+      active = true;
+    }
+  }
+
   if (estId) {
     const update = active
       ? {
@@ -138,7 +153,15 @@ Deno.serve(async (req: Request) => {
         await applySubscription(db, sub, {
           establishmentId: session.metadata?.establishmentId ?? null,
           userId: session.metadata?.userId ?? null,
-        });
+        }, stripe);
+        // Deux abonnements en cours pour le même client = paiement en double : signalé dans
+        // les journaux (le remboursement se décide à la main dans Stripe).
+        const cust = typeof sub.customer === "string" ? sub.customer : sub.customer.id;
+        const tous = await stripe.subscriptions.list({ customer: cust, status: "all", limit: 20 });
+        const enCours = tous.data.filter((x) => ACCESS_STATUSES.has(x.status));
+        if (enCours.length > 1) {
+          console.error(`stripe-webhook: DOUBLON — ${enCours.length} abonnements en cours pour ${cust} : ${enCours.map((x) => x.id).join(", ")}`);
+        }
         break;
       }
 
@@ -153,7 +176,7 @@ Deno.serve(async (req: Request) => {
         const subId = typeof ref === "string" ? ref : ref?.id;
         if (!subId) break;
         const sub = await stripe.subscriptions.retrieve(subId);
-        await applySubscription(db, sub);
+        await applySubscription(db, sub, {}, stripe);
         break;
       }
 
@@ -163,7 +186,7 @@ Deno.serve(async (req: Request) => {
         // l'événement dépend de la version choisie dans Stripe pour le webhook).
         const obj = event.data.object as Stripe.Subscription;
         const sub = await stripe.subscriptions.retrieve(obj.id);
-        await applySubscription(db, sub);
+        await applySubscription(db, sub, {}, stripe);
         break;
       }
     }

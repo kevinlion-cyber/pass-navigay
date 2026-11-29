@@ -1,5 +1,32 @@
 import Stripe from "npm:stripe@14.14.0";
-import { corsHeaders, jsonResponse, getAuthenticatedUser, serviceClient } from "../_shared/auth.ts";
+import { createClient, type User } from "npm:@supabase/supabase-js@2.57.4";
+
+// Fichier autonome (29/11/2026) : les aides de ../_shared/auth.ts sont recopiées
+// ici pour pouvoir redéployer la fonction depuis le tableau de bord Supabase.
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Client-Info, Apikey",
+};
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+function serviceClient() {
+  return createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+}
+async function getAuthenticatedUser(req: Request): Promise<User | null> {
+  const authHeader = req.headers.get("Authorization");
+  if (!authHeader || !authHeader.startsWith("Bearer ")) return null;
+  const client = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
+    global: { headers: { Authorization: authHeader } },
+  });
+  const { data, error } = await client.auth.getUser();
+  if (error || !data.user) return null;
+  return data.user;
+}
 
 const PREMIUM_YEARLY_PRICE_ID = "price_1Th1iL18e2LOhPJqAlgcaEJ9";
 const MONTHLY_AMOUNT = 669;
@@ -49,6 +76,36 @@ async function prixMensuelFixe(stripe: Stripe, lookupKey: string, ancienNomProdu
   return cree.id;
 }
 
+// ----- Audit externe, lot 3 (29/11/2026) -----
+// A08 : la case « je demande à profiter du Premium tout de suite » est OBLIGATOIRE côté
+//       serveur (avant, une requête directe pouvait l'ignorer). La preuve est gardée en base
+//       (table acceptations_paiement : qui, quand, quel texte exact, quelle version).
+// A07 : un seul client Stripe par membre (réutilisé à chaque paiement, au lieu d'un nouveau
+//       client à chaque fois) ; les paiements laissés ouverts dans un autre onglet sont
+//       annulés avant d'en ouvrir un nouveau, pour éviter deux abonnements.
+const VERSION_CASE = "paiement-premium-2026-11-27";
+const TEXTE_CASE = "Je demande à profiter du Premium tout de suite. Si je me rétracte dans les 14 jours, je paierai seulement la période déjà utilisée. J'ai lu les Conditions de vente.";
+const STATUTS_EN_COURS = ["active", "trialing", "past_due", "unpaid", "incomplete"];
+
+async function clientStripeDuMembre(stripe: Stripe, user: User, actuel: string | null): Promise<string> {
+  if (actuel) {
+    try {
+      const c = await stripe.customers.retrieve(actuel);
+      if (!("deleted" in c && c.deleted)) return actuel;
+    } catch (e) {
+      console.warn("Client Stripe enregistré introuvable :", e instanceof Error ? e.message : e);
+    }
+  }
+  // Clé d'unicité : deux demandes simultanées obtiennent le même client.
+  const c = await stripe.customers.create(
+    { email: user.email!, metadata: { pn_user_id: user.id } },
+    { idempotencyKey: `pn-membre-${user.id}` },
+  );
+  const { error } = await serviceClient().from("profiles").update({ stripe_customer_id: c.id }).eq("id", user.id);
+  if (error) console.error("Enregistrement du client Stripe impossible :", error.message);
+  return c.id;
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { status: 200, headers: corsHeaders });
@@ -66,41 +123,40 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: "Unauthorized" }, 401);
     }
 
-    const stripe = new Stripe(stripeKey, { apiVersion: "2023-10-16" });
+    const { billingInterval, executionImmediate, navigateur } = await req.json().catch(() => ({}));
+    if (executionImmediate !== true) {
+      return jsonResponse({
+        error: "Coche la case « Je demande à profiter du Premium tout de suite » pour continuer.",
+        code: "conditions_requises",
+      }, 400);
+    }
+    const intervalle = billingInterval === "monthly" ? "monthly" : "yearly";
 
-    // Jamais deux abonnements Premium pour le même membre (27/11/2026) : si son
-    // client Stripe a déjà un abonnement en cours, on refuse et l'appli propose
-    // la gestion / résiliation à la place. Vérifié ici, pas seulement à l'écran.
-    const { data: profil } = await serviceClient()
+    const stripe = new Stripe(stripeKey, { apiVersion: "2023-10-16" });
+    const db = serviceClient();
+
+    const { data: profil } = await db
       .from("profiles").select("stripe_customer_id").eq("id", user.id).maybeSingle();
-    if (profil?.stripe_customer_id) {
-      try {
-        const subs = await stripe.subscriptions.list({
-          customer: profil.stripe_customer_id, status: "all", limit: 20,
-        });
-        const enCours = subs.data.some((s) =>
-          ["active", "trialing", "past_due", "unpaid", "incomplete"].includes(s.status)
-        );
-        if (enCours) {
-          return jsonResponse({
-            error: "Tu as déjà un abonnement Premium. Tu peux le gérer ou le résilier depuis ton profil.",
-            code: "deja_abonne",
-          }, 409);
-        }
-      } catch (e) {
-        // Client Stripe supprimé ou introuvable : rien à protéger, on continue.
-        console.warn("Vérification abonnement existant impossible:", e instanceof Error ? e.message : e);
-      }
+    const customerId = await clientStripeDuMembre(stripe, user, profil?.stripe_customer_id ?? null);
+
+    // Jamais deux abonnements Premium pour le même membre : vérifié ici, pas seulement à l'écran.
+    const subs = await stripe.subscriptions.list({ customer: customerId, status: "all", limit: 20 });
+    if (subs.data.some((x) => STATUTS_EN_COURS.includes(x.status))) {
+      return jsonResponse({
+        error: "Tu as déjà un abonnement Premium. Tu peux le gérer ou le résilier depuis ton profil.",
+        code: "deja_abonne",
+      }, 409);
     }
 
-    const { billingInterval, executionImmediate } = await req.json().catch(() => ({}));
-
-    const appUrl = Deno.env.get("APP_URL") || "https://passnavigay.com";
-
+    // Paiement déjà ouvert dans un autre onglet : on le ferme avant d'en ouvrir un nouveau.
+    const ouverts = await stripe.checkout.sessions.list({ customer: customerId, status: "open", limit: 10 });
+    for (const o of ouverts.data) {
+      try { await stripe.checkout.sessions.expire(o.id); } catch { /* déjà terminé entre-temps */ }
+    }
 
     let priceId: string;
     try {
-      priceId = billingInterval === "monthly"
+      priceId = intervalle === "monthly"
         ? await prixMensuelFixe(stripe, "pn_premium_mensuel", "Pass Premium Mensuel", MONTHLY_AMOUNT)
         : await prixVerifie(stripe, PREMIUM_YEARLY_PRICE_ID, YEARLY_AMOUNT, "year");
     } catch (e) {
@@ -109,30 +165,44 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: "Le paiement est momentanément indisponible. Réessaie dans quelques minutes." }, 503);
     }
 
+    // Preuve de l'accord, horodatée par le serveur, AVANT d'ouvrir le paiement.
+    const { data: preuve, error: ePreuve } = await db.from("acceptations_paiement").insert({
+      user_id: user.id, objet: "premium", formule: intervalle,
+      version: VERSION_CASE, texte: TEXTE_CASE, email: user.email,
+      navigateur: typeof navigateur === "string" ? navigateur.slice(0, 300) : (req.headers.get("user-agent") ?? "").slice(0, 300),
+    }).select("id, accepte_le").single();
+    if (ePreuve || !preuve) {
+      console.error("Preuve d'accord non enregistrée :", ePreuve?.message);
+      return jsonResponse({ error: "Le paiement est momentanément indisponible. Réessaie dans quelques minutes." }, 503);
+    }
+
+    const appUrl = Deno.env.get("APP_URL") || "https://passnavigay.com";
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",
       payment_method_types: ["card"],
-      customer_email: user.email,
+      customer: customerId,
+      client_reference_id: user.id,
       line_items: [{ price: priceId, quantity: 1 }],
       success_url: `${appUrl}/explorer?premium=success`,
       cancel_url: `${appUrl}/explorer?premium=cancelled`,
-      metadata: { userId: user.id, billingInterval: billingInterval || "yearly" },
-      // Preuve (27/11/2026) : le membre a demandé expressément à profiter du Premium tout
-      // de suite. En cas de rétractation sous 14 jours, seule la période utilisée est due
-      // (art. L221-25 Code conso). Enregistré sur l'abonnement Stripe.
+      metadata: { userId: user.id, billingInterval: intervalle, acceptation_id: preuve.id },
+      // En cas de rétractation sous 14 jours, seule la période utilisée est due
+      // (art. L221-25 Code conso). Repères recopiés sur l'abonnement Stripe.
       subscription_data: {
         metadata: {
           userId: user.id,
-          execution_immediate_demandee: executionImmediate === true ? "oui" : "non",
-          conditions_version: "2026-11-27",
-          accord_le: new Date().toISOString(),
+          execution_immediate_demandee: "oui",
+          conditions_version: VERSION_CASE,
+          accord_le: preuve.accepte_le,
+          acceptation_id: preuve.id,
         },
       },
     });
 
+    await db.from("acceptations_paiement").update({ stripe_session_id: session.id }).eq("id", preuve.id);
     return jsonResponse({ url: session.url });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Unknown error";
-    return jsonResponse({ error: message }, 500);
+    console.error("create-premium-checkout:", err instanceof Error ? err.message : err);
+    return jsonResponse({ error: "Le paiement n'a pas pu être préparé. Réessaie dans quelques instants." }, 500);
   }
 });

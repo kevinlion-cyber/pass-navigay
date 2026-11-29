@@ -1,5 +1,48 @@
 import Stripe from "npm:stripe@14.14.0";
-import { corsHeaders, jsonResponse, getAuthenticatedUser, serviceClient } from "../_shared/auth.ts";
+import { createClient, type User } from "npm:@supabase/supabase-js@2.57.4";
+
+// Fichier autonome (29/11/2026) : les aides de ../_shared/auth.ts sont recopiées
+// ici pour pouvoir redéployer la fonction depuis le tableau de bord Supabase.
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Client-Info, Apikey",
+};
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+function serviceClient() {
+  return createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+}
+async function getAuthenticatedUser(req: Request): Promise<User | null> {
+  const authHeader = req.headers.get("Authorization");
+  if (!authHeader || !authHeader.startsWith("Bearer ")) return null;
+  const client = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
+    global: { headers: { Authorization: authHeader } },
+  });
+  const { data, error } = await client.auth.getUser();
+  if (error || !data.user) return null;
+  return data.user;
+}
+
+// Adresse de retour après l'espace de facturation Stripe (audit externe A09) : seules les
+// pages de Pass Navigay sont acceptées. Toute autre adresse (autre site, adresse mal formée,
+// domaine ressemblant) est remplacée par la page d'accueil du site.
+function adresseDeRetour(demandee: unknown, appUrl: string): string {
+  const site = new URL(appUrl);
+  const autorises = new Set([site.origin, "https://passnavigay.com", "https://www.passnavigay.com"]);
+  if (typeof demandee !== "string" || demandee.length > 500) return site.origin;
+  try {
+    const u = new URL(demandee, site.origin);
+    if (u.protocol !== "https:" || !autorises.has(u.origin) || u.username || u.password) return site.origin;
+    return `${site.origin}${u.pathname}${u.search}`;
+  } catch {
+    return site.origin;
+  }
+}
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
@@ -52,12 +95,12 @@ Deno.serve(async (req: Request) => {
 
     const session = await stripe.billingPortal.sessions.create({
       customer: customerId,
-      return_url: returnUrl || appUrl,
+      return_url: adresseDeRetour(returnUrl, appUrl),
     });
 
     return jsonResponse({ url: session.url });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Unknown error";
-    return jsonResponse({ error: message }, 500);
+    console.error("create-portal-session:", err instanceof Error ? err.message : err);
+    return jsonResponse({ error: "L'espace de facturation n'a pas pu être ouvert. Réessayez dans un instant." }, 500);
   }
 });
