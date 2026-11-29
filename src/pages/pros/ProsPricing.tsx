@@ -4,7 +4,7 @@ import { ProsContent, yearlySavings, monthsFree } from './prosContent';
 
 interface ProsPricingProps {
   content: ProsContent['pricing'];
-  onRegister: () => void;
+  onRegister: (intentionPro?: 'monthly' | 'yearly') => void;
 }
 
 export default function ProsPricing({ content, onRegister }: ProsPricingProps) {
@@ -81,7 +81,7 @@ export default function ProsPricing({ content, onRegister }: ProsPricingProps) {
             </ul>
 
             <button
-              onClick={onRegister}
+              onClick={() => onRegister()}
               className="mt-8 block w-full text-center py-3.5 rounded-[10px] text-[14px] font-medium text-white transition-colors hover:border-[#7B2D8B]"
               style={{ border: '1px solid rgba(255,255,255,0.3)' }}
             >
@@ -134,7 +134,7 @@ export default function ProsPricing({ content, onRegister }: ProsPricingProps) {
             </ul>
 
             <button
-              onClick={onRegister}
+              onClick={() => onRegister(billingInterval)}
               className="mt-8 block w-full text-center py-3.5 rounded-[10px] bg-[#7B2D8B] text-white text-[14px] font-semibold transition-all hover:bg-[#9b3dab]"
             >
               Démarrer avec le Pro

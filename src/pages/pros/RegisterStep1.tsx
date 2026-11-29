@@ -35,8 +35,6 @@ const STRENGTH_COLORS = ['', '#ef4444', '#f97316', '#eab308', '#22c55e'];
 
 export default function RegisterStep1({ data, onChange, onNext }: RegisterStep1Props) {
   const [showPw, setShowPw] = useState(false);
-  const [showConfirm, setShowConfirm] = useState(false);
-  const [confirmPw, setConfirmPw] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [checking, setChecking] = useState(false);
   const [touched, setTouched] = useState<Record<string, boolean>>({});
@@ -44,7 +42,6 @@ export default function RegisterStep1({ data, onChange, onNext }: RegisterStep1P
   const strength = getPasswordStrength(data.password);
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email);
   const phoneValid = data.phone.replace(/\D/g, '').length >= 10;
-  const passwordsMatch = data.password === confirmPw && confirmPw.length > 0;
 
   const set = (field: keyof Step1Data, value: string) => {
     onChange({ ...data, [field]: value });
@@ -57,12 +54,10 @@ export default function RegisterStep1({ data, onChange, onNext }: RegisterStep1P
     if (!data.nom.trim()) errs.nom = 'Ce champ est requis.';
     if (!data.email.trim()) errs.email = 'Ce champ est requis.';
     else if (!emailValid) errs.email = 'Format d\u2019email invalide.';
-    if (!data.phone.trim()) errs.phone = 'Ce champ est requis.';
-    else if (!phoneValid) errs.phone = 'Au moins 10 chiffres requis.';
+    // Téléphone facultatif (29/11/2026) : on a déjà l'e-mail et le téléphone de l'établissement.
+    if (data.phone.trim() && !phoneValid) errs.phone = 'Au moins 10 chiffres, ou laissez vide.';
     if (!data.password) errs.password = 'Ce champ est requis.';
     else if (data.password.length < 8) errs.password = 'Au moins 8 caract\u00e8res requis.';
-    if (!confirmPw) errs.confirm = 'Ce champ est requis.';
-    else if (data.password !== confirmPw) errs.confirm = 'Les mots de passe ne correspondent pas.';
     if (!data.accepteCgu) errs.cgu = 'Merci de cocher cette case pour continuer.';
     setErrors(errs);
     return Object.keys(errs).length === 0;
@@ -147,7 +142,7 @@ export default function RegisterStep1({ data, onChange, onNext }: RegisterStep1P
       </div>
 
       <div>
-        <label className="block text-[13px] font-medium text-[#c0c0d0] mb-1.5">Votre numéro de téléphone</label>
+        <label className="block text-[13px] font-medium text-[#c0c0d0] mb-1.5">Votre numéro de téléphone (facultatif)</label>
         <input
           type="tel"
           value={data.phone}
@@ -161,7 +156,7 @@ export default function RegisterStep1({ data, onChange, onNext }: RegisterStep1P
       </div>
 
       <div>
-        <label className="block text-[13px] font-medium text-[#c0c0d0] mb-1.5">Choisissez un mot de passe</label>
+        <label className="block text-[13px] font-medium text-[#c0c0d0] mb-1.5">Choisissez un mot de passe (8 caractères minimum)</label>
         <div className="relative">
           <input
             type={showPw ? 'text' : 'password'}
@@ -200,31 +195,6 @@ export default function RegisterStep1({ data, onChange, onNext }: RegisterStep1P
         )}
       </div>
 
-      <div>
-        <label className="block text-[13px] font-medium text-[#c0c0d0] mb-1.5">Confirmez votre mot de passe</label>
-        <div className="relative">
-          <input
-            type={showConfirm ? 'text' : 'password'}
-            value={confirmPw}
-            onChange={(e) => { setConfirmPw(e.target.value); setErrors((p) => ({ ...p, confirm: '' })); }}
-            onBlur={() => setTouched((p) => ({ ...p, confirm: true }))}
-            className="w-full px-4 py-3 pr-11 rounded-[10px] text-[14px] text-white outline-none transition-colors focus:border-[#7B2D8B]"
-            style={{
-              background: '#0a0a0f',
-              border: `1px solid ${errors.confirm ? '#ef4444' : (touched.confirm && confirmPw) ? (passwordsMatch ? '#22c55e' : '#ef4444') : '#2a2a3a'}`,
-            }}
-          />
-          <button
-            type="button"
-            onClick={() => setShowConfirm(!showConfirm)}
-            className="absolute right-3 top-1/2 -translate-y-1/2"
-            style={{ color: '#606070' }}
-          >
-            {showConfirm ? <EyeOff size={18} /> : <Eye size={18} />}
-          </button>
-        </div>
-        {errors.confirm && <p className="text-[12px] text-red-500 mt-1">{errors.confirm}</p>}
-      </div>
 
       <div>
         <CaseConsentement

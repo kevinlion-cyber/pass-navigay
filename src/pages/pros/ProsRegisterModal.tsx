@@ -13,6 +13,8 @@ import SignatureDocumentsPro, { signatureVide, signatureValide, enregistrerSigna
 interface ProsRegisterModalProps {
   onClose: () => void;
   onSwitchToLogin: () => void;
+  /** Le gérant a cliqué « Démarrer avec le Pro » : après l'inscription, page de paiement. */
+  intentionPro?: 'monthly' | 'yearly' | null;
 }
 
 const STEP_LABELS = ['Vos infos', 'Votre établissement', 'Vos photos', 'Engagements'];
@@ -24,7 +26,7 @@ const LOADER_MESSAGES = [
   'Tout est prêt !',
 ];
 
-export default function ProsRegisterModal({ onClose, onSwitchToLogin }: ProsRegisterModalProps) {
+export default function ProsRegisterModal({ onClose, onSwitchToLogin, intentionPro = null }: ProsRegisterModalProps) {
   const navigate = useNavigate();
   const [step, setStep] = useState(1);
   const [submitting, setSubmitting] = useState(false);
@@ -236,9 +238,14 @@ export default function ProsRegisterModal({ onClose, onSwitchToLogin }: ProsRegi
         body: { username: `${step1.prenom} ${step1.nom}`, type: 'pro' },
       }).catch(() => {});
       await new Promise((r) => setTimeout(r, 800));
-      toast.success('Bienvenue ! Votre établissement est en ligne. Complétez votre fiche pour la mettre en valeur.');
       onClose();
-      navigate('/pros/tableau-de-bord');
+      if (intentionPro) {
+        toast.success('Bienvenue ! Votre établissement est en ligne. Il ne reste qu\'à activer le Pass Pro.');
+        navigate(`/pros/abonnement?formule=${intentionPro === 'monthly' ? 'mensuel' : 'annuel'}`);
+      } else {
+        toast.success('Bienvenue ! Votre établissement est en ligne. Complétez votre fiche pour la mettre en valeur.');
+        navigate('/pros/tableau-de-bord');
+      }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Erreur lors de la création.');
       setSubmitting(false);
@@ -429,7 +436,8 @@ export default function ProsRegisterModal({ onClose, onSwitchToLogin }: ProsRegi
             <RegisterStep1 data={step1} onChange={setStep1} onNext={() => setStep(2)} />
           )}
           {step === 2 && (
-            <RegisterStep2 data={step2} onChange={setStep2} onNext={() => setStep(3)} onPrev={() => setStep(1)} />
+            <RegisterStep2 data={step2} onChange={setStep2} onNext={() => setStep(3)} onPrev={() => setStep(1)}
+              onReprendre={(id) => { onClose(); navigate(`/revendiquer/${id}`); }} />
           )}
           {step === 3 && (
             <RegisterStep3 data={step3} onChange={setStep3} onPrev={() => setStep(2)} onSubmit={() => {

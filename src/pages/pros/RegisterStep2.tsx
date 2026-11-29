@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { geocodeSuggest, type GeoFeature } from '../../lib/geocode';
+import { supabase } from '../../lib/supabase';
 import { useCategories } from '../../contexts/CategoriesContext';
 import type { CategoryKey } from '../../lib/types';
 
@@ -22,13 +23,45 @@ interface RegisterStep2Props {
   onChange: (data: Step2Data) => void;
   onNext: () => void;
   onPrev: () => void;
+  /** Le gérant reconnaît sa fiche déjà présente dans l'annuaire : on l'envoie la revendiquer. */
+  onReprendre?: (establishmentId: string) => void;
 }
 
-export default function RegisterStep2({ data, onChange, onNext, onPrev }: RegisterStep2Props) {
+interface FicheExistante { id: string; name: string; city: string | null; address: string | null; owner_id: string | null }
+
+// Texte tapé → motif « contient » sûr pour ilike (sans jokers % _ ni caractères réservés).
+const motifIlike = (t: string) => {
+  const v = t.replace(/[%_\\"(),]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+  return v.length >= 3 ? `%${v}%` : null;
+};
+
+export default function RegisterStep2({ data, onChange, onNext, onPrev, onReprendre }: RegisterStep2Props) {
   const { categories, categoryKeys } = useCategories();
   const CATEGORY_OPTIONS = categoryKeys.map((k) => ({ value: k, label: categories[k].label }));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [suggestions, setSuggestions] = useState<GeoFeature[]>([]);
+  const [existantes, setExistantes] = useState<FicheExistante[]>([]);
+  const [ignorerExistantes, setIgnorerExistantes] = useState(false);
+
+  // Anti-doublons (29/11/2026) : beaucoup de lieux sont déjà dans l'annuaire. Dès que le nom
+  // est tapé (et la ville connue si possible), on cherche une fiche au nom proche pour proposer
+  // de la reprendre au lieu d'en créer une deuxième.
+  useEffect(() => {
+    const motif = motifIlike(data.name);
+    if (!motif || ignorerExistantes) { setExistantes([]); return; }
+    const ville = data.city.trim();
+    const t = setTimeout(async () => {
+      try {
+        let q = supabase.from('establishments').select('id,name,city,address,owner_id').ilike('name', motif).limit(3);
+        if (ville.length >= 2) q = q.ilike('city', `%${ville.replace(/[%_\\"(),]/g, ' ').slice(0, 60)}%`);
+        const { data: rows } = await q;
+        setExistantes((rows as FicheExistante[]) || []);
+      } catch {
+        setExistantes([]);
+      }
+    }, 500);
+    return () => clearTimeout(t);
+  }, [data.name, data.city, ignorerExistantes]);
 
   const set = <K extends keyof Step2Data>(field: K, value: Step2Data[K]) => {
     onChange({ ...data, [field]: value });
@@ -75,7 +108,6 @@ export default function RegisterStep2({ data, onChange, onNext, onPrev }: Regist
     if (!data.city.trim()) errs.city = 'Ce champ est requis.';
     if (!data.postal_code.trim()) errs.postal_code = 'Ce champ est requis.';
     else if (!/^[0-9]{5}$/.test(data.postal_code.trim())) errs.postal_code = 'Code postal invalide (5 chiffres).';
-    if (!data.description.trim()) errs.description = 'Ce champ est requis.';
     setErrors(errs);
     return Object.keys(errs).length === 0;
   };
@@ -117,6 +149,32 @@ export default function RegisterStep2({ data, onChange, onNext, onPrev }: Regist
         />
         {errors.name && <p className="text-[12px] text-red-500 mt-1">{errors.name}</p>}
       </div>
+
+      {existantes.length > 0 && (
+        <div className="rounded-[10px] p-3.5 space-y-2.5" style={{ background: 'rgba(123,45,139,0.12)', border: '1px solid rgba(123,45,139,0.45)' }}>
+          <p className="text-[13px] font-semibold text-white">Votre établissement est peut-être déjà référencé</p>
+          {existantes.map((f) => (
+            <div key={f.id} className="flex items-center gap-3 rounded-[8px] px-3 py-2" style={{ background: '#0a0a0f' }}>
+              <div className="flex-1 min-w-0">
+                <p className="text-[13px] text-white truncate">{f.name}</p>
+                <p className="text-[11.5px] text-[#808090] truncate">{[f.address, f.city].filter(Boolean).join(' · ')}</p>
+              </div>
+              {f.owner_id ? (
+                <span className="text-[11.5px] text-[#a0a0b0] text-right shrink-0 max-w-[45%]">Déjà gérée. C'est la vôtre ? Écrivez-nous.</span>
+              ) : (
+                <button type="button" onClick={() => onReprendre?.(f.id)}
+                  className="text-[12.5px] font-semibold text-white px-3 py-1.5 rounded-[8px] shrink-0" style={{ background: '#7B2D8B' }}>
+                  C'est le mien
+                </button>
+              )}
+            </div>
+          ))}
+          <p className="text-[11.5px] text-[#a0a0b0]">
+            Reprendre la fiche existante garde ses avis et ses favoris, et c'est plus rapide.{' '}
+            <button type="button" onClick={() => setIgnorerExistantes(true)} className="underline hover:text-white">Non, c'est un autre établissement</button>
+          </p>
+        </div>
+      )}
 
       <div>
         <label className="block text-[13px] font-medium text-[#c0c0d0] mb-1.5">Catégorie principale</label>
@@ -248,7 +306,7 @@ export default function RegisterStep2({ data, onChange, onNext, onPrev }: Regist
       </div>
 
       <div>
-        <label className="block text-[13px] font-medium text-[#c0c0d0] mb-1.5">Décrivez votre établissement</label>
+        <label className="block text-[13px] font-medium text-[#c0c0d0] mb-1.5">Décrivez votre établissement (facultatif, modifiable ensuite)</label>
         <textarea
           value={data.description}
           onChange={(e) => { if (e.target.value.length <= 500) set('description', e.target.value); }}
