@@ -5,6 +5,7 @@ import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 import type { Profile } from '../../lib/types';
 import { BUCKET_GALERIE, estAncienneAdresse, estChemin, useGalerie } from '../../lib/galerie';
+import { reduireImage } from '../../lib/recadrage';
 
 const MAX_PHOTOS = 8;
 
@@ -59,11 +60,13 @@ export default function ProfileGallery({ profile }: { profile: Profile }) {
     for (let i = 0; i < Math.min(files.length, room); i++) {
       const file = files[i];
       if (!file.type.startsWith('image/')) continue;
-      if (file.size > 5 * 1024 * 1024) { toast.error('Photo trop lourde (5 Mo maximum).'); continue; }
+      // Photo réduite avant l'envoi (1600 px de côté maximum) : plus rapide à envoyer et à afficher.
+      const photo = await reduireImage(file, 1600);
+      if (photo.size > 5 * 1024 * 1024) { toast.error('Photo trop lourde (5 Mo maximum).'); continue; }
       // Dossier privé : on garde le chemin, jamais une adresse publique.
       const path = `${user.id}/${stamp}_${i}.jpg`;
-      const { error } = await supabase.storage.from(BUCKET_GALERIE).upload(path, file, {
-        contentType: file.type || 'image/jpeg',
+      const { error } = await supabase.storage.from(BUCKET_GALERIE).upload(path, photo, {
+        contentType: photo.type || 'image/jpeg',
         upsert: true,
       });
       if (error) { toast.error('Erreur lors de l’envoi d’une photo'); continue; }
