@@ -8,13 +8,14 @@ import RegisterStep1, { type Step1Data } from './RegisterStep1';
 import { VERSION_CONDITIONS } from '../../lib/conditions';
 import RegisterStep2, { type Step2Data } from './RegisterStep2';
 import RegisterStep3, { type Step3Data } from './RegisterStep3';
+import SignatureDocumentsPro, { signatureVide, signatureValide, enregistrerSignature, type SignatureData } from '../../components/pros/SignatureDocumentsPro';
 
 interface ProsRegisterModalProps {
   onClose: () => void;
   onSwitchToLogin: () => void;
 }
 
-const STEP_LABELS = ['Vos infos', 'Votre établissement', 'Vos photos'];
+const STEP_LABELS = ['Vos infos', 'Votre établissement', 'Vos photos', 'Engagements'];
 
 const LOADER_MESSAGES = [
   'Création de votre compte…',
@@ -46,6 +47,7 @@ export default function ProsRegisterModal({ onClose, onSwitchToLogin }: ProsRegi
     galleryBlobs: [], galleryPreviews: [],
   });
 
+  const [signature, setSignature] = useState<SignatureData>(signatureVide());
   const hasData = step1.prenom || step1.nom || step1.email || step2.name;
 
   const handleClose = useCallback(() => {
@@ -201,6 +203,14 @@ export default function ProsRegisterModal({ onClose, onSwitchToLogin }: ProsRegi
         is_verified: false,
       }).select('id').single();
       if (estErr) throw new Error("Impossible d'enregistrer votre établissement. Réessayez ou contactez-nous.");
+
+      // Charte + conditions signées à l'étape 4 : preuve enregistrée maintenant que la fiche existe.
+      // Si ça échoue, l'inscription continue : le tableau de bord redemandera la signature.
+      try {
+        await enregistrerSignature(establishment.id, signature);
+      } catch {
+        toast.error('Votre signature de la charte n\'a pas pu être enregistrée. Vous pourrez la refaire depuis votre tableau de bord.');
+      }
 
       if (step3.galleryBlobs.length > 0) {
         setLoaderStep(2);
@@ -385,7 +395,7 @@ export default function ProsRegisterModal({ onClose, onSwitchToLogin }: ProsRegi
 
         <div className="flex-1 overflow-y-auto px-5 py-6 md:px-8 md:py-7">
           <div className="flex items-center justify-center mb-7">
-            {[1, 2, 3].map((s) => (
+            {[1, 2, 3, 4].map((s) => (
               <div key={s} className="flex items-center">
                 {s > 1 && (
                   <div
@@ -422,7 +432,33 @@ export default function ProsRegisterModal({ onClose, onSwitchToLogin }: ProsRegi
             <RegisterStep2 data={step2} onChange={setStep2} onNext={() => setStep(3)} onPrev={() => setStep(1)} />
           )}
           {step === 3 && (
-            <RegisterStep3 data={step3} onChange={setStep3} onPrev={() => setStep(2)} onSubmit={handleSignup} submitting={submitting} />
+            <RegisterStep3 data={step3} onChange={setStep3} onPrev={() => setStep(2)} onSubmit={() => {
+              if (!signature.nom) setSignature((s) => ({ ...s, nom: `${step1.prenom} ${step1.nom}`.trim() }));
+              setStep(4);
+            }} submitting={submitting} />
+          )}
+          {step === 4 && (
+            <div className="space-y-5">
+              <SignatureDocumentsPro valeur={signature} onChange={setSignature} />
+              <div className="flex gap-3">
+                <button
+                  onClick={() => setStep(3)}
+                  disabled={submitting}
+                  className="flex-1 py-3.5 rounded-[10px] text-[14px] font-medium text-white transition-colors"
+                  style={{ border: '1px solid #2a2a3a' }}
+                >
+                  &larr; Précédent
+                </button>
+                <button
+                  onClick={handleSignup}
+                  disabled={submitting || !signatureValide(signature)}
+                  className="flex-[2] py-3.5 rounded-[10px] text-[15px] font-semibold text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  style={{ background: '#7B2D8B' }}
+                >
+                  Signer et créer mon compte
+                </button>
+              </div>
+            </div>
           )}
 
           {step === 1 && (

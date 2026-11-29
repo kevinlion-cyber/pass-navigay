@@ -9,6 +9,7 @@ import toast from 'react-hot-toast';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 import type { Establishment, Event, Promotion } from '../../lib/types';
+import BandeauCharte from '../../components/pros/BandeauCharte';
 
 interface ViewStats { total: number; last30: number; last7: number; uniqueVisitors30: number; series: { date: string; value: number }[]; promoActivations?: { total: number; last30: number; last7: number }; contactClicks?: { total: number; last30: number; last7: number; kinds: Record<string, number> } }
 
@@ -30,7 +31,7 @@ interface DashboardData {
 }
 
 export default function PartnerDashboard() {
-  const { establishment } = useOutletContext<PartnerContext>();
+  const { establishment, reload } = useOutletContext<PartnerContext>();
   const { profile } = useAuth();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
@@ -145,6 +146,9 @@ export default function PartnerDashboard() {
           Bonjour{firstName ? ` ${firstName}` : ''} <span role="img" aria-label="main qui salue">👋</span>
         </h1>
         <p className="text-sm text-gray-400 mt-1">Bienvenue dans votre espace partenaire Pass Navigay.</p>
+        {!establishment.charte_signee_le && (
+          <div className="mt-4"><BandeauCharte establishmentId={establishment.id} onSigne={reload} /></div>
+        )}
         <div className="flex items-center gap-3 mt-2">
           <span className="text-sm text-gray-500">{establishment.name}</span>
           {establishment.is_pro ? (

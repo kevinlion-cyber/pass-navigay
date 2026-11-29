@@ -269,7 +269,7 @@ export default function RegisterStep3({ data, onChange, onPrev, onSubmit, submit
           className="flex-[2] py-3.5 rounded-[10px] text-[15px] font-semibold text-white transition-colors"
           style={{ background: '#7B2D8B' }}
         >
-          Créer mon compte et mon établissement
+          Continuer
         </button>
       </div>
 

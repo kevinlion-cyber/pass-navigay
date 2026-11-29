@@ -15,6 +15,8 @@ export default function ProsFooter() {
           <Link to="/legal/mentions" className="transition-colors hover:text-[#c084f5]">Mentions légales</Link>
           <Link to="/legal/cgu" className="transition-colors hover:text-[#c084f5]">CGU</Link>
           <Link to="/legal/confidentialite" className="transition-colors hover:text-[#c084f5]">Politique de confidentialité</Link>
+          <Link to="/legal/charte" className="transition-colors hover:text-[#c084f5]">Charte Safe Place</Link>
+          <Link to="/legal/conditions-pros" className="transition-colors hover:text-[#c084f5]">Conditions établissements</Link>
           <Link to="/legal/contact" className="transition-colors hover:text-[#c084f5]">Contact</Link>
           <Link to="/explorer" className="transition-colors hover:text-[#c084f5]">Retour sur l&rsquo;app</Link>
         </div>

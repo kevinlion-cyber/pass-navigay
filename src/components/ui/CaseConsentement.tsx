@@ -7,7 +7,8 @@ import { Link } from 'react-router-dom';
  *   est un service : le droit de rétractation de 14 jours reste ouvert, le membre ne paie
  *   alors que la période utilisée (art. L221-25 du Code de la consommation). On ne lui fait
  *   donc pas « renoncer » à ce droit (formulation corrigée le 27/11/2026).
- * - Paiement Pro (professionnels) : acceptation des conditions de vente.
+ * - Paiement Pro (professionnels) : acceptation des Conditions de participation (document
+ *   « PassNavigay en une page », règles de sortie mensuel / annuel) et des conditions de vente.
  * Les liens s'ouvrent dans un nouvel onglet pour ne pas perdre la saisie en cours.
  * Paiements : information sous la case (28/11/2026) sur les e-mails de bons plans envoyés aux
  * clients (offres similaires, art. L34-5 du CPCE), avec désinscription possible à tout moment.
@@ -63,7 +64,8 @@ export default function CaseConsentement({
   } else {
     contenu = (
       <>
-        J'accepte les <LienLegal to="/legal/cgu" sombre={sombre}>Conditions de vente</LienLegal>.
+        J'accepte les <LienLegal to="/legal/conditions-pros" sombre={sombre}>Conditions de participation</LienLegal> (dont
+        les règles de résiliation du Pass Pro mensuel et annuel) et les <LienLegal to="/legal/cgu" sombre={sombre}>Conditions de vente</LienLegal>.
       </>
     );
   }

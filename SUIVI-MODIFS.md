@@ -255,3 +255,15 @@ Leçon R5 : toujours `git add -A` et vérifier la construction depuis une copie 
 - Information sous les cases de paiement Premium (« tu ») et Pro (« vous ») : bons plans / actualités par e-mail, désinscription en un clic.
 - Jamais envoyé : orientation, identité de genre, questionnaire, messages, montants.
 - Tests : migration sur base locale (payant en file, période offerte ignorée, résiliation remise en file, changement sans rapport ignoré, rattrapage réservé aux admins, effacement à la suppression d'un compte payant seulement, tâche créée) ; fonction avec HubSpot simulé (contact, entreprise, lien, effacement, accès refusé sans secret, panne HubSpot notée et réessayée, jeton manquant) ; écrans admin et tarifs ; typecheck, lint.
+
+### R25 — Charte Safe Place et Conditions de participation signées par les établissements (29/11/2026)
+- Documents fournis par Kévin (« PassNavigay en une page » et « Charte Safe Place ») repris fidèlement dans `src/components/pros/DocumentsPros.tsx` (versions `charte-2026-11-29`, `conditions-2026-11-29`). Trous comblés avec Kévin : préavis annuel 30 jours, contact kevin.lion@passnavigay.com. Numéro de téléphone de Kévin volontairement non publié sur le site.
+- Pages publiques `/legal/charte` et `/legal/conditions-pros` (onglets des pages légales + pied de page de la page Pros).
+- Inscription par la page Pros : 4e étape « Engagements » (les deux textes dépliables, nom et fonction du signataire pré-remplis, deux cases) ; signature enregistrée juste après la création de la fiche.
+- Espace partenaire : bandeau « Signez la Charte Safe Place » tant que la fiche n'est pas engagée (revendications, fiches créées par l'admin, anciens pros).
+- Migration `82_charte_signatures.sql` : table de preuves `signatures_pros` (qui, fiche, date, version exacte, e-mail du compte, navigateur ; lecture gérant + admins), colonne `establishments.charte_signee_le` protégée (seule `signer_documents_pro()` ou un admin peut la remplir ; un admin peut la vider pour retirer l'engagement). Retour arrière : `audit/correctifs/82_retour_arriere.sql`.
+- Badge public « Engagé par la charte Safe Place » sur la fiche (lien vers la charte, mention « engagement volontaire, pas un label officiel »).
+- Case avant paiement Pro : « Conditions de participation (dont les règles de résiliation du Pass Pro mensuel et annuel) et Conditions de vente ».
+- Admin → Partenaires : colonne « Charte » (signée le … / non signée).
+- ⚠️ Toute modification du texte = nouvelle version dans `DocumentsPros.tsx` ET dans la liste acceptée par `signer_documents_pro()`.
+- Tests : migration sur base locale (badge impossible à se donner soi-même à la création ou en modification, signature sans nom ou version périmée refusée, preuves enregistrées, autre compte refusé et sans accès aux preuves, retrait par admin seulement, pas de doublon) ; écrans (pages publiques ordinateur et téléphone, inscription complète jusqu'à l'écran du code, bouton bloqué tant que tout n'est pas rempli, bandeau et signature dans l'espace partenaire, badge sur la fiche) ; typecheck, lint, build.
