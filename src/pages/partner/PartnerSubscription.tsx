@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { useOutletContext } from 'react-router-dom';
-import { Check, Lock, Image, CalendarDays, Tag, TrendingUp, Palette, Headphones, Loader2 } from 'lucide-react';
+import { useOutletContext, useSearchParams } from 'react-router-dom';
+import { Check, Lock, Image, CalendarDays, Tag, TrendingUp, Headphones, Loader2 } from 'lucide-react';
 import type { Establishment } from '../../lib/types';
 import { useAuth } from '../../contexts/AuthContext';
 import { supabase } from '../../lib/supabase';
@@ -22,8 +22,8 @@ interface PartnerContext {
   establishment: Establishment;
 }
 
+// La bannière est incluse dès le Free Pass (Conditions de participation, 29/11/2026) : pas un avantage Pro.
 const PRO_FEATURES = [
-  { icon: Palette, label: 'Bannière personnalisée dans l\'annuaire' },
   { icon: Image, label: 'Galerie photos' },
   { icon: CalendarDays, label: 'Création d\'événements' },
   { icon: Tag, label: 'Système de promotions / couponing' },
@@ -208,7 +208,9 @@ function FreeView({ establishment }: { establishment: Establishment }) {
   const { user } = useAuth();
   const [loading, setLoading] = useState(false);
   const [accepteCgv, setAccepteCgv] = useState(false);
-  const [billingInterval, setBillingInterval] = useState<'monthly' | 'yearly'>('yearly');
+  const [searchParams] = useSearchParams();
+  // Arrivée depuis « Démarrer avec le Pro » (page Pros) : formule choisie sur la carte de prix.
+  const [billingInterval, setBillingInterval] = useState<'monthly' | 'yearly'>(searchParams.get('formule') === 'mensuel' ? 'monthly' : 'yearly');
   const { content } = useProsContent();
 
   // Tarifs réels (configurables) : l'économie et la remise sont calculées, jamais

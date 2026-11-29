@@ -15,7 +15,9 @@ export default function ProsLanding() {
   const [modal, setModal] = useState<'none' | 'register' | 'login'>('none');
   const { content, counts } = useProsContent();
 
-  const openRegister = () => setModal('register');
+  // Formule Pro choisie sur la carte de prix : après l'inscription, on mène droit au paiement.
+  const [intentionPro, setIntentionPro] = useState<'monthly' | 'yearly' | null>(null);
+  const openRegister = (intention?: 'monthly' | 'yearly') => { setIntentionPro(intention ?? null); setModal('register'); };
   const openLogin = () => setModal('login');
   const closeModal = () => setModal('none');
 
@@ -44,7 +46,7 @@ export default function ProsLanding() {
               Se connecter
             </button>
             <button
-              onClick={openRegister}
+              onClick={() => openRegister()}
               className="inline-flex items-center px-5 py-2 rounded-lg bg-[#7B2D8B] text-white text-[14px] font-medium transition-colors hover:bg-[#9b3dab]"
             >
               Créer mon profil pro
@@ -54,20 +56,20 @@ export default function ProsLanding() {
       </header>
 
       <main className="pt-16">
-        <ProsHero content={content.hero} onRegister={openRegister} onLogin={openLogin} />
+        <ProsHero content={content.hero} onRegister={() => openRegister()} onLogin={openLogin} />
         {content.stats.show && <ProsStats items={resolvedStats} />}
         <ProsBenefits content={content.benefits} />
         {content.pricing.show && <ProsPricing content={content.pricing} onRegister={openRegister} />}
         {content.testimonials.show && content.testimonials.items.length > 0 && (
           <ProsTestimonials content={content.testimonials} />
         )}
-        <ProsCta content={content.cta} onRegister={openRegister} />
+        <ProsCta content={content.cta} onRegister={() => openRegister()} />
       </main>
 
       <ProsFooter />
 
       {modal === 'register' && (
-        <ProsRegisterModal onClose={closeModal} onSwitchToLogin={() => setModal('login')} />
+        <ProsRegisterModal onClose={closeModal} onSwitchToLogin={() => setModal('login')} intentionPro={intentionPro} />
       )}
       {modal === 'login' && (
         <ProsLoginModal onClose={closeModal} onSwitchToRegister={() => setModal('register')} />

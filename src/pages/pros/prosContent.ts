@@ -114,10 +114,12 @@ export const DEFAULT_PROS_CONTENT: ProsContent = {
     show: true,
     proMonthly: 69,
     proYearly: 690,
+    // Aligné sur les Conditions de participation signées (29/11/2026) : la bannière, les avis,
+    // le droit de réponse et le badge « Engagé par la charte » sont inclus dès le Free Pass.
     freeFeatures: [
-      { label: 'Apparition dans l’annuaire', included: true },
-      { label: 'Fiche avec nom, adresse, catégorie', included: true },
-      { label: 'Bannière personnalisée', included: false },
+      { label: 'Fiche dans l’annuaire et bannière personnalisée', included: true },
+      { label: 'Avis des membres et droit de réponse', included: true },
+      { label: 'Badge « Engagé par la charte Safe Place »', included: true },
       { label: 'Galerie photos', included: false },
       { label: 'Création d’événements', included: false },
       { label: 'Système de promotions', included: false },
@@ -125,13 +127,10 @@ export const DEFAULT_PROS_CONTENT: ProsContent = {
       { label: 'Support prioritaire', included: false },
     ],
     proFeatures: [
-      'Apparition dans l’annuaire',
-      'Fiche avec nom, adresse, catégorie',
-      'Bannière personnalisée',
+      'Tout le Free Pass (fiche, bannière, avis, badge charte)',
       'Galerie photos',
       'Création d’événements',
       'Système de promotions / couponing',
-      'Avis de membres Premium (qualité & Safe place)',
       'Visibilité renforcée dans les résultats',
       'Support prioritaire',
     ],
@@ -144,7 +143,7 @@ export const DEFAULT_PROS_CONTENT: ProsContent = {
   },
   cta: {
     title: 'Prêt à rejoindre la communauté ?',
-    subtitle: 'Inscription gratuite · Aucun engagement · Passez Pro quand vous voulez',
+    subtitle: 'Inscription gratuite · Pass Pro mensuel sans engagement · Passez Pro quand vous voulez',
     button: 'Créer mon profil maintenant',
   },
 };

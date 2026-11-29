@@ -8,8 +8,8 @@ import { useUserPlans } from '../lib/userPlans';
 import CaseConsentement from '../components/ui/CaseConsentement';
 import { ouvrirGestionAbonnementPremium, dateFinPremium } from '../lib/abonnementPremium';
 
+// Bandeau retiré le 29/11/2026 : inclus dès le Free Pass selon les Conditions de participation.
 const PRO_FEATURES = [
-  'Bandeau personnalisé dans l\'annuaire',
   'Galerie photos',
   'Description complète',
   'Création d\'événements',

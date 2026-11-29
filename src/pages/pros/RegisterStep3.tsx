@@ -143,7 +143,7 @@ export default function RegisterStep3({ data, onChange, onPrev, onSubmit, submit
       <div>
         <h2 className="text-[20px] font-bold text-white">Ajoutez vos photos</h2>
         <p className="text-[13px] mt-1" style={{ color: '#a0a0b0' }}>
-          Un bon visuel, c'est ce qui donne envie de venir. Vous pourrez en ajouter d'autres plus tard.
+          Un bon visuel, c'est ce qui donne envie de venir. Étape facultative : vous pourrez les ajouter plus tard depuis votre espace.
         </p>
       </div>
 
@@ -269,7 +269,7 @@ export default function RegisterStep3({ data, onChange, onPrev, onSubmit, submit
           className="flex-[2] py-3.5 rounded-[10px] text-[15px] font-semibold text-white transition-colors"
           style={{ background: '#7B2D8B' }}
         >
-          Continuer
+          {data.logoBlob || data.bannerBlob || data.galleryBlobs.length > 0 ? 'Continuer' : 'Passer cette étape'}
         </button>
       </div>
 
