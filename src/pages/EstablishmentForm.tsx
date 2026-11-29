@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { ChevronLeft } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { supabase } from '../lib/supabase';
+import { reduireImage } from '../lib/recadrage';
 import { useAuth } from '../contexts/AuthContext';
 import { useCategories } from '../contexts/CategoriesContext';
 import type { CategoryKey, Establishment } from '../lib/types';
@@ -80,11 +81,13 @@ export default function EstablishmentForm() {
     let logo_url: string | undefined;
 
     if (logoFile) {
-      const ext = logoFile.name.split('.').pop();
+      // Logo réduit (600 px de côté maximum) et enregistré en JPEG.
+      const logo = await reduireImage(logoFile, 600);
+      const ext = logo.type === 'image/jpeg' ? 'jpg' : (logoFile.name.split('.').pop() || 'jpg');
       const path = `${user.id}/${Date.now()}.${ext}`;
       const { error: uploadError } = await supabase.storage
         .from('establishment-logos')
-        .upload(path, logoFile);
+        .upload(path, logo, { contentType: logo.type || 'image/jpeg' });
 
       if (uploadError) {
         toast.error('Erreur upload logo');
@@ -223,7 +226,7 @@ export default function EstablishmentForm() {
 
         <div>
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Logo</label>
-          <input type="file" accept="image/*" onChange={(e) => setLogoFile(e.target.files?.[0] || null)} className="input-field" />
+          <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setLogoFile(e.target.files?.[0] || null)} className="input-field" />
         </div>
 
         <button type="submit" disabled={saving} className="btn-primary w-full flex items-center justify-center gap-2">

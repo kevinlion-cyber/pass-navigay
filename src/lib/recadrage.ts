@@ -97,7 +97,39 @@ export async function genererImage(
     canvas.toBlob(
       (blob) => (blob ? resolve(blob) : reject(new Error("L'image n'a pas pu être enregistrée."))),
       'image/jpeg',
-      0.9,
+      // 0,82 (au lieu de 0,9) : fichier environ 30 % plus léger, différence invisible à l'œil
+      // aux tailles affichées sur le site (optimisation du 29/11/2026).
+      0.82,
     );
   });
+}
+
+/**
+ * Photo envoyée SANS recadrage (galerie Premium, logo…) : réduite pour que son plus grand
+ * côté ne dépasse pas `coteMax` pixels, puis enregistrée en JPEG. Une photo de téléphone
+ * passe ainsi de 3–4 Mo à quelques centaines de Ko. Le fond est blanc (un PNG transparent
+ * ne devient pas noir). Si la photo est déjà petite et légère, elle est gardée telle quelle.
+ */
+export async function reduireImage(fichier: Blob, coteMax = 1600, qualite = 0.82): Promise<Blob> {
+  const url = URL.createObjectURL(fichier);
+  try {
+    const img = await chargerImage(url);
+    const reduction = Math.min(1, coteMax / Math.max(img.width, img.height));
+    if (reduction === 1 && fichier.size <= 400 * 1024) return fichier;
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(img.width * reduction));
+    canvas.height = Math.max(1, Math.round(img.height * reduction));
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return fichier;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/jpeg', qualite));
+    return blob && blob.size < fichier.size ? blob : fichier;
+  } catch {
+    return fichier; // image illisible par le navigateur : envoyée telle quelle (le serveur filtre)
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }

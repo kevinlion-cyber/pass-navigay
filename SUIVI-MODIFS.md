@@ -348,3 +348,9 @@ Rapport d'audit, sections 7 (CI/CD) et 9 (observabilité). Migration `91_sante_t
 - **GitHub** (`.github/workflows/verification.yml`) : failles connues dans les dépendances du site (bloquant si élevée ou critique ; outils de développement pour information) ; détecteur de mots de passe et de clés (gitleaks) sur les nouvelles modifications.
 - Note : deux migrations portent le préfixe 58 (`58_…`). Sans conséquence (les migrations sont lancées à la main, dans l'ordre de SUIVI-MODIFS) ; ne pas les renommer.
 - Tests : `admin_sante()` sur base locale (admin : résumé complet ; non-admin : refusé) ; migration relancée deux fois ; page affichée sur copie locale ; typecheck, lint, build.
+
+### R37 — Fichiers envoyés : limites et images plus légères (29/11/2026)
+Rapport d'audit, section 7 (stockage et téléversements). Migration `92_limites_fichiers.sql`. Aucune fonction à redéployer.
+- **Limites des dossiers publics** : images seulement (JPEG, PNG, WebP) ; 5 Mo (photos de profil, logos, bannières, photos d'établissement, d'événement, de promo) ; 10 Mo (`site-assets`, `place-photos`, alimentés par l'admin).
+- **Images plus légères** : recadrages enregistrés en JPEG qualité 0,82 au lieu de 0,9 (≈ 30 % plus légers) ; nouvelle fonction `reduireImage()` (`src/lib/recadrage.ts`) pour les photos envoyées sans recadrage — galerie Premium (1 600 px max) et logo du formulaire d'établissement (600 px, types limités).
+- Tests : migration sur base locale ; `reduireImage` dans Chrome (photo 4 000 × 3 000 → 1 600 × 1 200 en JPEG ; petite photo gardée telle quelle) ; typecheck, lint, build.

@@ -296,6 +296,8 @@ Clés : `disclaimer_text`, `onboarding_title`, `onboarding_text`, `maintenance_m
 
 `avatars`, `establishment-logos`, `establishment-banners`, `establishment-photos`, `event-images`, `promo-images`.
 Exception : `galeries` (privé, migration 89) pour les galeries des membres Premium.
+Tous les dossiers n'acceptent que JPEG / PNG / WebP, 5 Mo maximum (10 Mo pour `site-assets` et `place-photos`) — migration 92.
+Photo envoyée sans recadrage : la passer par `reduireImage()` (`src/lib/recadrage.ts`).
 
 ### RLS
 
