@@ -586,6 +586,9 @@ Rapport d'audit complet : document « Audit initial PassNavigay » (Claude Docs)
   `signatures_pros`, badge public via `establishments.charte_signee_le` (protégée, remplie seulement par
   `signer_documents_pro()` ou un admin). Textes et versions : `src/components/pros/DocumentsPros.tsx` — changer
   le texte = nouvelle version, aussi dans la fonction de base.
+* **Fiches existantes** (migration 84, 29/11/2026) : `chercher_fiches_existantes()` (sans compte) propose au gérant
+  qui s'inscrit sa fiche déjà présente (site = domaine de l'e-mail pro, téléphone, adresse à ~40 m, nom) ; ne
+  renvoie que des infos publiques et « déjà gérée » oui/non.
 * **HubSpot** (migration 81, 28/11/2026) : membres Premium et établissements Pro **payants** envoyés au compte
   HubSpot IDKL (file `hubspot_sync`, tâche `pn-hubspot` toutes les 10 min, fonction autonome `hubspot-sync`,
   secret `HUBSPOT_TOKEN`). Jamais de données intimes ni de montants. Compte supprimé → effacement HubSpot.

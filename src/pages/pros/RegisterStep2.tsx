@@ -25,9 +25,12 @@ interface RegisterStep2Props {
   onPrev: () => void;
   /** Le gérant reconnaît sa fiche déjà présente dans l'annuaire : on l'envoie la revendiquer. */
   onReprendre?: (establishmentId: string) => void;
+  /** Infos de l'étape 1, pour reconnaître la fiche dès l'arrivée (e-mail pro, téléphone). */
+  emailGerant?: string;
+  telephoneGerant?: string;
 }
 
-interface FicheExistante { id: string; name: string; city: string | null; address: string | null; owner_id: string | null }
+interface FicheExistante { id: string; name: string; city: string | null; address: string | null; deja_geree: boolean; raison?: string }
 
 // Texte tapé → motif « contient » sûr pour ilike (sans jokers % _ ni caractères réservés).
 const motifIlike = (t: string) => {
@@ -35,7 +38,7 @@ const motifIlike = (t: string) => {
   return v.length >= 3 ? `%${v}%` : null;
 };
 
-export default function RegisterStep2({ data, onChange, onNext, onPrev, onReprendre }: RegisterStep2Props) {
+export default function RegisterStep2({ data, onChange, onNext, onPrev, onReprendre, emailGerant = '', telephoneGerant = '' }: RegisterStep2Props) {
   const { categories, categoryKeys } = useCategories();
   const CATEGORY_OPTIONS = categoryKeys.map((k) => ({ value: k, label: categories[k].label }));
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -43,25 +46,40 @@ export default function RegisterStep2({ data, onChange, onNext, onPrev, onRepren
   const [existantes, setExistantes] = useState<FicheExistante[]>([]);
   const [ignorerExistantes, setIgnorerExistantes] = useState(false);
 
-  // Anti-doublons (29/11/2026) : beaucoup de lieux sont déjà dans l'annuaire. Dès que le nom
-  // est tapé (et la ville connue si possible), on cherche une fiche au nom proche pour proposer
-  // de la reprendre au lieu d'en créer une deuxième.
+  // Anti-doublons (29/11/2026) : beaucoup de lieux sont déjà dans l'annuaire. Dès l'arrivée à
+  // cette étape, la base cherche la fiche du gérant avec ce qu'il a déjà saisi (e-mail pro → site,
+  // téléphones, adresse choisie, nom + ville) — fonction chercher_fiches_existantes (migration 84).
   useEffect(() => {
-    const motif = motifIlike(data.name);
-    if (!motif || ignorerExistantes) { setExistantes([]); return; }
-    const ville = data.city.trim();
+    if (ignorerExistantes) { setExistantes([]); return; }
     const t = setTimeout(async () => {
       try {
+        const { data: rows, error } = await supabase.rpc('chercher_fiches_existantes', {
+          p_email: emailGerant || null,
+          p_telephones: [telephoneGerant, data.phone].filter((x) => x && x.trim()),
+          p_nom: data.name || null,
+          p_ville: data.city || null,
+          p_lat: data.latitude || null,
+          p_lng: data.longitude || null,
+        });
+        if (error) throw error;
+        setExistantes((rows as FicheExistante[]) || []);
+      } catch {
+        // Fonction absente (migration 84 pas encore lancée) : recherche simple par le nom.
+        const motif = motifIlike(data.name);
+        if (!motif) { setExistantes([]); return; }
+        const ville = data.city.trim();
         let q = supabase.from('establishments').select('id,name,city,address,owner_id').ilike('name', motif).limit(3);
         if (ville.length >= 2) q = q.ilike('city', `%${ville.replace(/[%_\\"(),]/g, ' ').slice(0, 60)}%`);
         const { data: rows } = await q;
-        setExistantes((rows as FicheExistante[]) || []);
-      } catch {
-        setExistantes([]);
+        setExistantes(((rows || []) as { id: string; name: string; city: string | null; address: string | null; owner_id: string | null }[])
+          .map((r) => ({ id: r.id, name: r.name, city: r.city, address: r.address, deja_geree: !!r.owner_id })));
       }
     }, 500);
     return () => clearTimeout(t);
-  }, [data.name, data.city, ignorerExistantes]);
+  }, [data.name, data.city, data.phone, data.latitude, data.longitude, emailGerant, telephoneGerant, ignorerExistantes]);
+
+  const sur = existantes.some((f) => f.raison === 'site' || f.raison === 'telephone');
+  const pourquoi: Record<string, string> = { site: 'même site que votre e-mail', telephone: 'même téléphone', adresse: 'même adresse', nom: 'nom proche' };
 
   const set = <K extends keyof Step2Data>(field: K, value: Step2Data[K]) => {
     onChange({ ...data, [field]: value });
@@ -152,14 +170,17 @@ export default function RegisterStep2({ data, onChange, onNext, onPrev, onRepren
 
       {existantes.length > 0 && (
         <div className="rounded-[10px] p-3.5 space-y-2.5" style={{ background: 'rgba(123,45,139,0.12)', border: '1px solid rgba(123,45,139,0.45)' }}>
-          <p className="text-[13px] font-semibold text-white">Votre établissement est peut-être déjà référencé</p>
+          <p className="text-[13px] font-semibold text-white">
+            {sur ? 'Nous avons trouvé votre établissement dans l\'annuaire' : 'Votre établissement est peut-être déjà référencé'}
+          </p>
           {existantes.map((f) => (
             <div key={f.id} className="flex items-center gap-3 rounded-[8px] px-3 py-2" style={{ background: '#0a0a0f' }}>
               <div className="flex-1 min-w-0">
                 <p className="text-[13px] text-white truncate">{f.name}</p>
                 <p className="text-[11.5px] text-[#808090] truncate">{[f.address, f.city].filter(Boolean).join(' · ')}</p>
+                {f.raison && pourquoi[f.raison] && <p className="text-[11px] text-[#c084f5]">{pourquoi[f.raison]}</p>}
               </div>
-              {f.owner_id ? (
+              {f.deja_geree ? (
                 <span className="text-[11.5px] text-[#a0a0b0] text-right shrink-0 max-w-[45%]">Déjà gérée. C'est la vôtre ? Écrivez-nous.</span>
               ) : (
                 <button type="button" onClick={() => onReprendre?.(f.id)}
