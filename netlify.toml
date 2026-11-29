@@ -59,6 +59,10 @@
     Permissions-Policy = "camera=(), microphone=(), geolocation=(self)"
     Strict-Transport-Security = "max-age=31536000"
     Content-Security-Policy = "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
+    # Audit externe (29/11/2026) : politique complète en mode « rapport seulement ».
+    # Elle ne bloque RIEN : le navigateur signale seulement (console) ce qu'elle aurait
+    # bloqué. Après vérification sur le site, on pourra la rendre active.
+    Content-Security-Policy-Report-Only = "default-src 'self'; script-src 'self' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.googleapis.com https://maps.gstatic.com; frame-src https://www.google.com https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self' blob:; manifest-src 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
 
 # Mise en cache longue (27/11/2026) : les fichiers de /assets portent une empreinte dans
 # leur nom (index-AbC123.js) qui change à chaque version ; le navigateur peut donc les

@@ -118,6 +118,20 @@ export function setAppareilNonCompte(v: boolean): void { safeSet(NE_PAS_COMPTER_
 // À la connexion d'un admin : on marque l'appareil, sauf s'il a choisi d'être compté.
 export function marquerAppareilAdmin(): void { if (safeGet(NE_PAS_COMPTER_KEY) === null) safeSet(NE_PAS_COMPTER_KEY, '1'); }
 
+// Jeton de connexion rangé par Supabase dans ce navigateur (clé « sb-…-auth-token »).
+function jetonDuCompte(): string | null {
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith('sb-') && k.endsWith('-auth-token')) {
+        const t = JSON.parse(localStorage.getItem(k) || 'null')?.access_token;
+        if (typeof t === 'string') return t;
+      }
+    }
+  } catch { /* stockage indisponible */ }
+  return null;
+}
+
 export function track(name: AnalyticsEvent, payload?: Record<string, unknown>, establishmentId?: string | null): void {
   const path = location.pathname; // page au moment de l'action, même si l'envoi attend
   if (!pret) { enAttente.push(() => envoyer(name, path, payload, establishmentId)); return; }
@@ -140,10 +154,13 @@ function envoyer(name: AnalyticsEvent, path: string, payload?: Record<string, un
       utm_medium: attr.utm_medium,
       utm_campaign: attr.utm_campaign,
     });
+    // Audit externe A19 : quand la visite est reliée au compte (accord donné), le jeton du
+    // compte connecté est envoyé pour que le serveur vérifie que c'est bien lui.
+    const jeton = granted() && currentUserId ? jetonDuCompte() : null;
     fetch(ENDPOINT, {
       method: 'POST',
       keepalive: true,
-      headers: { 'Content-Type': 'application/json', apikey: ANON, Authorization: `Bearer ${ANON}` },
+      headers: { 'Content-Type': 'application/json', apikey: ANON, Authorization: `Bearer ${jeton ?? ANON}` },
       body,
     }).catch(() => { /* best-effort */ });
   } catch { /* never throw */ }
