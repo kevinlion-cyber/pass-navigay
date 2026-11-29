@@ -6,6 +6,25 @@
 // 2) Google, si une clé serveur est fournie (GOOGLE_GEOCODING_KEY).
 // 3) Nominatim en dernier recours.
 // Fichier autonome : peut être redéployé depuis l'éditeur du tableau de bord Supabase.
+//
+// Audit externe A18 (29/11/2026) : limites de débit (base, fonction pn_limite) et
+// mémoire des réponses récentes, pour ne pas épuiser les services gratuits ni la clé Google :
+//   - 120 recherches par adresse IP et par 10 minutes ;
+//   - Google (payant) : 20 par adresse IP / 10 min et 300 par jour pour tout le site ;
+//   - Nominatim : 1 par seconde pour tout le site (sa règle d'usage).
+import { createClient } from "npm:@supabase/supabase-js@2.57.4";
+
+const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+async function permis(cle: string, max: number, secondes: number): Promise<boolean> {
+  const { data, error } = await db.rpc("pn_limite", { p_cle: cle, p_max: max, p_secondes: secondes });
+  if (error) { console.error("geocode: limite indisponible", error.message); return true; } // pas de blocage si la base hésite
+  return data === true;
+}
+function ipAppelant(req: Request): string {
+  return (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || req.headers.get("cf-connecting-ip") || "inconnue";
+}
+// Réponses récentes gardées 24 h dans cette instance (même adresse tapée = pas de nouvel appel).
+const memoire = new Map<string, { r: unknown; t: number }>();
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -90,13 +109,29 @@ Deno.serve(async (req: Request) => {
     }
     const max = Math.min(Math.max(Number(limit) || 5, 1), 8);
     const googleKey = Deno.env.get("GOOGLE_GEOCODING_KEY");
+    const q = query.trim();
+
+    const cleMemoire = `${max}|${q.toLowerCase()}`;
+    const deja = memoire.get(cleMemoire);
+    if (deja && Date.now() - deja.t < 24 * 3600 * 1000) return json({ results: deja.r });
+
+    const ip = ipAppelant(req);
+    if (!(await permis(`geocode:${ip}`, 120, 600))) {
+      return json({ error: "Trop de recherches d'adresse. Réessayez dans quelques minutes.", results: [] }, 429);
+    }
 
     let results: Suggestion[] = [];
-    const q = query.trim();
     try { results = await viaGeoplateforme(q, max); } catch (e) { console.error("geocode: Géoplateforme", e); }
-    if (results.length === 0 && googleKey) results = await viaGoogle(q, googleKey, max);
-    if (results.length === 0) results = await viaNominatim(q, max);
+    if (results.length === 0 && googleKey
+        && await permis(`geocode-google:${ip}`, 20, 600) && await permis("geocode-google:site", 300, 86400)) {
+      results = await viaGoogle(q, googleKey, max);
+    }
+    if (results.length === 0 && await permis("geocode-nominatim:site", 1, 1)) results = await viaNominatim(q, max);
 
+    if (results.length) {
+      if (memoire.size > 2000) memoire.clear();
+      memoire.set(cleMemoire, { r: results, t: Date.now() });
+    }
     return json({ results });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unknown error";

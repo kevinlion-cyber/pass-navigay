@@ -329,3 +329,14 @@ Constat A04. Migration `89_galeries_privees.sql`, retour arrière `89_retour_arr
 - Anciennes photos (dossier public `avatars`) : déplacées automatiquement dans `galeries` à la prochaine visite du membre sur son profil, puis supprimées du dossier public. La vérification de la migration affiche combien il en reste.
 - Suppression de compte (volontaire ou inactivité) : le dossier `galeries` du membre est aussi vidé.
 - Tests : règles de stockage sur base locale (visiteur, gratuit, Premium, Premium bloqué, admin ; ajout dans le dossier d'un autre refusé) ; migration relancée deux fois ; écrans sur copie locale (profil d'un autre membre : 2 photos en adresses temporaires, adresse externe ignorée ; déplacement d'une ancienne photo) ; typecheck, lint, build.
+
+### R35 — Audit externe, lot 6 : protection contre les abus et conservation (29/11/2026)
+Constats A13, A18, A19, A20 + politique de sécurité du contenu (CSP) en mode « rapport seulement ». Migration `90_anti_abus_conservation.sql`, retour arrière `90_retour_arriere.sql`. Fonctions à redéployer : `geocode`, `track`.
+- **Limites de débit** (`limites_debit` + `pn_limite`, adresse IP jamais stockée en clair, compteurs effacés après 24 h) :
+  - recherche d'adresses (`geocode`) : 120 par IP / 10 min ; Google (payant) : 20 par IP / 10 min et 300 par jour pour tout le site ; Nominatim : 1 par seconde ; réponses récentes gardées en mémoire 24 h ;
+  - statistiques (`track`) : 300 événements par IP et 150 par session / 10 min ; requête ≤ 8 Ko, détails ≤ 2 Ko ; lien avec un compte seulement s'il correspond au compte réellement connecté (jeton vérifié ; `src/lib/analytics.ts` envoie le jeton quand le membre a accepté les statistiques) ;
+  - recherche de fiches existantes (`chercher_fiches_existantes`) : 30 par IP / 10 min.
+- **Conservation** : `docs/CONSERVATION-DONNEES.md` (finalité, base légale proposée, durée, mécanisme de chaque donnée). Signatures de la Charte gardées 5 ans après la suppression de la fiche (avant : effacées avec la fiche), avec le nom de la fiche ; effacements HubSpot terminés supprimés après 30 jours ; tâche `pn-purge-conservation` (3 h 58 UTC).
+- **CSP** : `Content-Security-Policy-Report-Only` complète dans `netlify.toml` (ne bloque rien ; à vérifier dans la console avant de la rendre active).
+- `track` rendue autonome.
+- Tests : base locale (31e recherche d'une même IP sans résultat, autre IP servie, compteurs et fonction inaccessibles aux visiteurs, IP non stockée en clair, signature gardée après suppression de la fiche, purges) ; `track` avec faux services (compte d'un autre refusé, compte connecté accepté, 10 Ko refusé, détails trop gros vidés, rafale bloquée) ; migration et retour arrière relancés ; typecheck, lint, build.

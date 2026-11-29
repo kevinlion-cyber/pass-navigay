@@ -613,9 +613,13 @@ Rapport d'audit complet : document « Audit initial PassNavigay » (Claude Docs)
 * **Galeries privées** (migration 89, 29/11/2026, audit externe lot 5) : photos de galerie Premium dans le dossier
   privé `galeries` ; `gallery_urls` = chemins ; affichage par adresses temporaires (`useGalerie`). Ne jamais remettre
   une galerie de membre dans un dossier public.
+* **Anti-abus et conservation** (migration 90, 29/11/2026, audit externe lot 6) : limites de débit `pn_limite(cle, max,
+  secondes)` (service_role ; empreinte de l'IP) dans `geocode`, `track` et `chercher_fiches_existantes`. Durées de
+  conservation : **`docs/CONSERVATION-DONNEES.md`** (à tenir à jour à chaque nouvelle donnée). CSP complète en
+  « Report-Only » dans `netlify.toml`.
 * **Recherche** : `src/lib/recherche.ts` (`motifRecherche`) pour tout filtre `or(...)` construit avec un texte tapé.
 
-Tâches planifiées (pg_cron) : `pn-expire-offres` (3 h 15 UTC), `pn-purge-rgpd` (3 h 45 UTC), `pn-purge-avis-supprimes` (3 h 50 UTC), `pn-purge-acceptations` (3 h 55 UTC), `pn-hubspot` (toutes les 10 min, si besoin).
+Tâches planifiées (pg_cron) : `pn-expire-offres` (3 h 15 UTC), `pn-purge-rgpd` (3 h 45 UTC), `pn-purge-avis-supprimes` (3 h 50 UTC), `pn-purge-acceptations` (3 h 55 UTC), `pn-purge-conservation` (3 h 58 UTC), `pn-hubspot` (toutes les 10 min, si besoin).
 
 Restent à traiter : relecture juridique de la politique de confidentialité et des conditions de vente,
 analyse d'impact (AIPD) et registre des traitements, médiateur de la consommation,
