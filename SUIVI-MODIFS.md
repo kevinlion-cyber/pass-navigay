@@ -315,3 +315,9 @@ Constats A07, A08, A09. Migration `87_acceptations_paiement.sql`. Fonctions à r
 - `create-premium-checkout` et `create-portal-session` rendues autonomes.
 - Tests : faux Stripe et fausse base (case absente ou mal formée refusée, client réutilisé, 2e onglet ferme le 1er paiement, déjà abonné, preuve impossible → refus, prix modifié → refus, fiche d'un autre → refus, 8 adresses de retour piégées) ; webhook (ancien abonnement arrêté avec un nouveau actif → accès gardé) ; migration relancée deux fois ; droits (membre voit seulement ses accords, écriture directe refusée).
 - Retour arrière : redéployer les versions précédentes des fonctions (historique GitHub), puis éventuellement `DROP TABLE public.acceptations_paiement;`.
+
+### R33 — Audit externe, lot 4 : vie privée sur l'appareil (29/11/2026)
+Constats A10, A11. Migration `88_notifications_discretes.sql`. Fonctions à redéployer : `send-message-push`, `fiches-photo`.
+- **A10** — notification de message neutre par défaut (« Pass Navigay — Tu as reçu un nouveau message. », ni nom ni texte, car visible sur l'écran verrouillé). Nouveau réglage dans le profil : « Montrer l'expéditeur et le début du message » (`profiles.notify_apercu`, non par défaut), avec un avertissement. `notify_messages` n'est plus « oui » par défaut ; remis à « non » pour les comptes sans appareil abonné (le réglage affiché correspond enfin à la réalité).
+- **A11** — photos du proxy Google admin : plus aucun jeton dans l'adresse. Les images sont demandées avec l'en-tête Authorization puis affichées depuis la mémoire du navigateur (`src/lib/fichesPhoto.tsx`, composant `ImageAdmin`). `fiches-photo` n'accepte plus `?token=`.
+- Tests : migration relancée deux fois sur base locale ; page Admin → Fiches auto sur copie locale (image reçue avec l'en-tête, adresse sans jeton) ; réglage d'aperçu dans le profil ; typecheck, lint, build.

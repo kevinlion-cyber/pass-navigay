@@ -74,7 +74,7 @@ Deno.serve(async (req: Request) => {
     if (!msg) return jsonResponse({ success: true, skipped: "no_recent_message" });
 
     const [{ data: receiver }, { data: sender }] = await Promise.all([
-      svc.from("profiles").select("notify_messages").eq("id", receiverId).maybeSingle(),
+      svc.from("profiles").select("notify_messages, notify_apercu").eq("id", receiverId).maybeSingle(),
       svc.from("profiles").select("username, prenom").eq("id", user.id).maybeSingle(),
     ]);
     if (!receiver || receiver.notify_messages === false) {
@@ -84,11 +84,15 @@ Deno.serve(async (req: Request) => {
     const { data: subs } = await svc.from("push_subscriptions").select("*").eq("user_id", receiverId);
     if (!subs || subs.length === 0) return jsonResponse({ success: true, sent: 0 });
 
+    // Audit externe A10 (29/11/2026) : par défaut, notification NEUTRE (ni nom, ni texte),
+    // car elle s'affiche sur l'écran verrouillé. L'aperçu n'est montré que si le membre
+    // l'a choisi dans ses paramètres (notify_apercu).
+    const apercu = receiver.notify_apercu === true;
     const senderName = (sender?.prenom || sender?.username || "Quelqu'un") as string;
     const text = typeof msg.content === "string" ? msg.content.trim() : "";
     const payload = JSON.stringify({
-      title: `${senderName} vous a envoyé un message`,
-      body: text ? text.slice(0, 120) : "Nouveau message",
+      title: apercu ? `${senderName} t'a envoyé un message` : "Pass Navigay",
+      body: apercu ? (text ? text.slice(0, 120) : "Nouveau message") : "Tu as reçu un nouveau message.",
       url: `/messages/${user.id}`,
       // Même étiquette pour un même expéditeur : les notifications se remplacent
       // au lieu de s'empiler si l'appel est répété.

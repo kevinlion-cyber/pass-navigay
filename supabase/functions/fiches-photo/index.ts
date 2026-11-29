@@ -3,8 +3,8 @@ import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 // Proxy photos Google Places — RÉSERVÉ AUX ADMINS (point M3 de l'audit, 24/11/2026).
 // Avant, ce proxy était public : n'importe qui pouvait faire grimper la facture
 // Google (chaque appel = requêtes Places payantes). Il ne sert qu'aux écrans admin
-// « Fiches auto ». Comme il alimente des balises <img> (qui ne peuvent pas envoyer
-// d'en-tête), le jeton de connexion de l'admin est passé dans l'adresse (?token=…).
+// « Fiches auto ». Le site demande les images avec l'en-tête Authorization (jeton de
+// l'admin), puis les affiche depuis la mémoire du navigateur (src/lib/fichesPhoto.tsx).
 // Deux modes :
 //   ?place_id=XXX        → JSON { photos: [resourceName, ...] } (liste des photos du lieu)
 //   ?name=<resourceName> → renvoie l'image (bytes) de cette photo
@@ -18,9 +18,11 @@ const cors = {
 const PLACE_ID_RE = /^[A-Za-z0-9_-]{10,300}$/;
 const PHOTO_NAME_RE = /^places\/[A-Za-z0-9_-]{10,300}\/photos\/[A-Za-z0-9_-]{10,1000}$/;
 
-async function isAdminRequest(req: Request, url: URL): Promise<boolean> {
+async function isAdminRequest(req: Request): Promise<boolean> {
   const header = req.headers.get("Authorization") ?? "";
-  const token = url.searchParams.get("token") || (header.startsWith("Bearer ") ? header.slice(7) : "");
+  // Audit externe A11 (29/11/2026) : jeton accepté SEULEMENT dans l'en-tête Authorization,
+  // plus jamais dans l'adresse (?token=…), qui finit dans les journaux et l'historique.
+  const token = header.startsWith("Bearer ") ? header.slice(7) : "";
   if (!token) return false;
   const supaUrl = Deno.env.get("SUPABASE_URL")!;
   const svc = createClient(supaUrl, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
@@ -45,7 +47,7 @@ Deno.serve(async (req: Request) => {
   if (!key) return new Response("no key", { status: 500, headers: cors });
 
   const url = new URL(req.url);
-  if (!(await isAdminRequest(req, url))) return new Response("forbidden", { status: 403, headers: cors });
+  if (!(await isAdminRequest(req))) return new Response("forbidden", { status: 403, headers: cors });
   const placeId = url.searchParams.get("place_id");
   const name = url.searchParams.get("name");
   if (placeId && !PLACE_ID_RE.test(placeId)) return new Response("place_id invalide", { status: 400, headers: cors });

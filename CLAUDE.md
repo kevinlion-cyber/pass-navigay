@@ -555,7 +555,7 @@ Rapport d'audit complet : document « Audit initial PassNavigay » (Claude Docs)
   réinsérer `JSON.stringify` brut dans une balise `<script>`).
 * **Adresses** : `geocode` interroge d'abord la Géoplateforme IGN (Base Adresse Nationale, gratuite) ;
   les champs d'adresse utilisent `geocodeSuggest` (une requête après la frappe).
-* **Proxys Google** : `fiches-photo` réservé aux admins (jeton dans l'adresse).
+* **Proxys Google** : `fiches-photo` réservé aux admins (jeton dans l'en-tête Authorization, plus dans l'adresse).
 * **Connexion Meta** : jeton `state` à usage unique (`oauth_states`, migration 68).
 * **Réseaux sociaux** (28/11/2026) : app Meta de Kévin « PassNavigay Publication » (configuration Facebook
   Login for Business). `social-daily` (autonome) prépare des **brouillons** ; seule une action d'admin
@@ -606,6 +606,9 @@ Rapport d'audit complet : document « Audit initial PassNavigay » (Claude Docs)
   preuve dans `acceptations_paiement` (5 ans) ; un client Stripe par membre (`profiles.stripe_customer_id`, créé
   dès l'ouverture du paiement) et par établissement ; refus si abonnement en cours ; sessions ouvertes fermées ;
   retour du portail limité à passnavigay.com. « A déjà payé » = `premium_billing_interval` renseigné.
+* **Vie privée appareil** (migration 88, 29/11/2026, audit externe lot 4) : notification de message neutre par défaut,
+  aperçu seulement si `profiles.notify_apercu` ; jamais de jeton dans une adresse (`ImageAdmin` / `fetchFichesPhoto`
+  pour le proxy `fiches-photo`, qui n'accepte plus que l'en-tête Authorization).
 * **Recherche** : `src/lib/recherche.ts` (`motifRecherche`) pour tout filtre `or(...)` construit avec un texte tapé.
 
 Tâches planifiées (pg_cron) : `pn-expire-offres` (3 h 15 UTC), `pn-purge-rgpd` (3 h 45 UTC), `pn-purge-avis-supprimes` (3 h 50 UTC), `pn-purge-acceptations` (3 h 55 UTC), `pn-hubspot` (toutes les 10 min, si besoin).

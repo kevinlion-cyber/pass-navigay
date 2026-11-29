@@ -26,6 +26,7 @@ export interface Profile {
   gallery_urls?: string[];
   bio: string;
   notify_messages?: boolean;
+  notify_apercu?: boolean;
   is_premium: boolean;
   is_admin: boolean;
   premium_expires_at: string | null;

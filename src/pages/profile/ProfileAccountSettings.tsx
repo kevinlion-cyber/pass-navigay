@@ -22,6 +22,7 @@ export default function ProfileAccountSettings({ profile }: ProfileAccountSettin
   const navigate = useNavigate();
   const [notify, setNotify] = useState(profile.notify_messages !== false);
   const [notifyBusy, setNotifyBusy] = useState(false);
+  const [apercu, setApercu] = useState(profile.notify_apercu === true);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [blockedOpen, setBlockedOpen] = useState(false);
   const [gestionBusy, setGestionBusy] = useState(false);
@@ -61,6 +62,17 @@ export default function ProfileAccountSettings({ profile }: ProfileAccountSettin
     }
     await refreshProfile();
     setNotifyBusy(false);
+  };
+
+  // Audit externe A10 : par défaut, la notification ne dit rien du message (écran verrouillé).
+  const toggleApercu = async () => {
+    if (!user) return;
+    const suivant = !apercu;
+    setApercu(suivant);
+    const { error } = await supabase.from('profiles').update({ notify_apercu: suivant }).eq('id', user.id);
+    if (error) { setApercu(!suivant); toast.error('Le réglage n’a pas pu être enregistré. Réessaie.'); return; }
+    toast.success(suivant ? 'Aperçu activé' : 'Notifications discrètes');
+    await refreshProfile();
   };
 
   const handleLogout = async () => {
@@ -104,6 +116,22 @@ export default function ProfileAccountSettings({ profile }: ProfileAccountSettin
             Notifications de messages
           </span>
         </button>
+
+        {notify && (
+          <div className="pl-[52px] -mt-1 space-y-1.5">
+            <button onClick={toggleApercu} className="flex items-center gap-3 w-full text-left">
+              <div className={`w-8 h-5 rounded-full relative transition-colors shrink-0 ${apercu ? 'bg-primary' : 'bg-gray-300 dark:bg-dark-border'}`}>
+                <div className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${apercu ? 'translate-x-3.5' : 'translate-x-0.5'}`} />
+              </div>
+              <span className="text-[13px] text-gray-700 dark:text-gray-300">Montrer l’expéditeur et le début du message</span>
+            </button>
+            <p className="text-xs text-gray-500 dark:text-gray-400 leading-snug">
+              {apercu
+                ? 'Attention : ils seront visibles sur ton écran verrouillé, par toute personne qui a ton téléphone sous les yeux.'
+                : 'Par discrétion, la notification dit seulement « Tu as reçu un nouveau message », sans nom ni texte.'}
+            </p>
+          </div>
+        )}
 
         <div className="border-t border-light-border dark:border-dark-border" />
 
