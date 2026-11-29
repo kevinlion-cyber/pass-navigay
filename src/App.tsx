@@ -37,6 +37,7 @@ const Pricing = lazyAvecRelance(() => import('./pages/Pricing'));
 const AdminRoot = lazyAvecRelance(() => import('./pages/Admin'));
 const AdminDashboard = lazyAvecRelance(() => import('./pages/admin/AdminDashboard'));
 const AdminAnalytics = lazyAvecRelance(() => import('./pages/admin/AdminAnalytics'));
+const AdminSante = lazyAvecRelance(() => import('./pages/admin/AdminSante'));
 const AdminUsers = lazyAvecRelance(() => import('./pages/admin/AdminUsers'));
 const AdminSeo = lazyAvecRelance(() => import('./pages/admin/AdminSeo'));
 const AdminEstablishments = lazyAvecRelance(() => import('./pages/admin/AdminEstablishments'));
@@ -193,6 +194,7 @@ export default function App() {
             <Route path="/admin" element={<AdminRoot />}>
               <Route index element={<AdminDashboard />} />
               <Route path="statistiques" element={<AdminAnalytics />} />
+              <Route path="sante" element={<AdminSante />} />
               <Route path="utilisateurs" element={<AdminUsers />} />
               <Route path="referencement" element={<AdminSeo />} />
               <Route path="etablissements" element={<AdminEstablishments />} />

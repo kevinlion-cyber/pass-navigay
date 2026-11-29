@@ -617,6 +617,9 @@ Rapport d'audit complet : document « Audit initial PassNavigay » (Claude Docs)
   secondes)` (service_role ; empreinte de l'IP) dans `geocode`, `track` et `chercher_fiches_existantes`. Durées de
   conservation : **`docs/CONSERVATION-DONNEES.md`** (à tenir à jour à chaque nouvelle donnée). CSP complète en
   « Report-Only » dans `netlify.toml`.
+* **Santé technique** (migration 91, 29/11/2026) : Admin → Santé (`admin_sante()`), journal `evenements_stripe` écrit par
+  `stripe-webhook`. Toute nouvelle tâche planifiée doit s'appeler `pn-…` (elle apparaît alors dans la page) et avoir
+  un nom lisible dans `NOMS` (`AdminSante.tsx`). GitHub vérifie aussi les failles des dépendances et l'absence de secrets.
 * **Recherche** : `src/lib/recherche.ts` (`motifRecherche`) pour tout filtre `or(...)` construit avec un texte tapé.
 
 Tâches planifiées (pg_cron) : `pn-expire-offres` (3 h 15 UTC), `pn-purge-rgpd` (3 h 45 UTC), `pn-purge-avis-supprimes` (3 h 50 UTC), `pn-purge-acceptations` (3 h 55 UTC), `pn-purge-conservation` (3 h 58 UTC), `pn-hubspot` (toutes les 10 min, si besoin).

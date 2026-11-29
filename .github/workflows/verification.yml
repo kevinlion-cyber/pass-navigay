@@ -2,6 +2,8 @@
 # et à chaque mise à jour de main, GitHub vérifie que le site se construit.
 # Si une étape échoue, une croix rouge apparaît sur la demande : ne pas fusionner.
 # Gratuit (dépôt public). Aucun secret utilisé : rien n'est publié ni déployé ici.
+# 29/11/2026 (rapport d'audit, section 7) : ajout de la recherche de failles connues dans
+# les dépendances du site et d'un détecteur de mots de passe / clés glissés dans le code.
 name: Vérification
 
 on:
@@ -35,3 +37,26 @@ jobs:
         run: npm run lint -- --quiet
       - name: Construction du site
         run: npm run build
+      - name: Failles connues dans les dépendances du site (bloquant si élevée ou critique)
+        run: npm audit --omit=dev --audit-level=high
+      - name: Failles connues dans les outils de développement (pour information)
+        run: npm audit --audit-level=critical || true
+
+  secrets:
+    name: Aucun mot de passe ni clé dans le code
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # Analyse les nouvelles modifications (pas tout l'historique). Gratuit pour un compte
+      # personnel. Croix rouge = une clé ou un mot de passe semble présent : ne pas fusionner,
+      # et considérer la clé comme compromise (la changer).
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: false

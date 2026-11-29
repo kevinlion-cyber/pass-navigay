@@ -51,6 +51,23 @@ function check(label: string, error: { message: string } | null) {
 }
 
 // Applique l'état d'un abonnement à l'établissement ou au profil concerné.
+// Page Admin → Santé (migration 91) : chaque événement reçu est noté (type, résultat,
+// message d'erreur technique). Jamais bloquant : si le journal échoue, le paiement reste traité.
+const EVENEMENTS_TRAITES = new Set([
+  "checkout.session.completed", "invoice.paid", "customer.subscription.updated", "customer.subscription.deleted",
+]);
+async function journal(db: SupabaseClient, event: Stripe.Event, statut: "ok" | "erreur" | "ignore", erreur?: string) {
+  try {
+    const { error } = await db.from("evenements_stripe").upsert({
+      id: event.id, type: event.type, statut, erreur: erreur ? erreur.slice(0, 500) : null,
+      recu_le: new Date().toISOString(),
+    });
+    if (error) console.warn("stripe-webhook: journal", error.message);
+  } catch (e) {
+    console.warn("stripe-webhook: journal", e instanceof Error ? e.message : e);
+  }
+}
+
 async function applySubscription(
   db: SupabaseClient,
   sub: Stripe.Subscription,
@@ -192,9 +209,12 @@ Deno.serve(async (req: Request) => {
     }
   } catch (err) {
     // Erreur → 500 : Stripe renverra l'événement plus tard (jusqu'à 3 jours).
-    console.error("stripe-webhook:", event.type, event.id, err instanceof Error ? err.message : err);
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error("stripe-webhook:", event.type, event.id, msg);
+    await journal(db, event, "erreur", msg);
     return json({ error: "Processing failed" }, 500);
   }
 
+  await journal(db, event, EVENEMENTS_TRAITES.has(event.type) ? "ok" : "ignore");
   return json({ received: true });
 });

@@ -340,3 +340,11 @@ Constats A13, A18, A19, A20 + politique de sécurité du contenu (CSP) en mode �
 - **CSP** : `Content-Security-Policy-Report-Only` complète dans `netlify.toml` (ne bloque rien ; à vérifier dans la console avant de la rendre active).
 - `track` rendue autonome.
 - Tests : base locale (31e recherche d'une même IP sans résultat, autre IP servie, compteurs et fonction inaccessibles aux visiteurs, IP non stockée en clair, signature gardée après suppression de la fiche, purges) ; `track` avec faux services (compte d'un autre refusé, compte connecté accepté, 10 Ko refusé, détails trop gros vidés, rafale bloquée) ; migration et retour arrière relancés ; typecheck, lint, build.
+
+### R36 — Optimisations du rapport d'audit : surveillance et contrôles automatiques (29/11/2026)
+Rapport d'audit, sections 7 (CI/CD) et 9 (observabilité). Migration `91_sante_technique.sql`. Fonction à redéployer : `stripe-webhook` (garder « Verify JWT » désactivé).
+- **Admin → Santé technique** (`src/pages/admin/AdminSante.tsx`, fonction `admin_sante()` réservée aux admins) : tâches planifiées (dernière exécution, échecs sur 7 jours), appels de fonctions faits par les tâches (erreurs sur 24 h), événements Stripe (nouveau journal `evenements_stripe`, 90 jours), file HubSpot, signalements sans alerte. Uniquement des nombres, des heures et des messages techniques.
+- `stripe-webhook` note chaque événement reçu (ok / erreur / ignoré) ; jamais bloquant.
+- **GitHub** (`.github/workflows/verification.yml`) : failles connues dans les dépendances du site (bloquant si élevée ou critique ; outils de développement pour information) ; détecteur de mots de passe et de clés (gitleaks) sur les nouvelles modifications.
+- Note : deux migrations portent le préfixe 58 (`58_…`). Sans conséquence (les migrations sont lancées à la main, dans l'ordre de SUIVI-MODIFS) ; ne pas les renommer.
+- Tests : `admin_sante()` sur base locale (admin : résumé complet ; non-admin : refusé) ; migration relancée deux fois ; page affichée sur copie locale ; typecheck, lint, build.
