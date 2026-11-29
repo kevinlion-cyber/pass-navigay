@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
 import {
-  BarChart3, Building2, CalendarDays, Tag, Users, Handshake, Settings, FileText, Menu, X, LogOut, Gift, Sun, Moon, Layers, Megaphone, CreditCard, UserCog, Sparkles, BadgeCheck, LineChart, UserSearch, Network, MapPin, MessageSquare, ClipboardList, Flag, Presentation, CalendarCheck,
+  BarChart3, Building2, CalendarDays, Tag, Users, Handshake, Settings, FileText, Menu, X, LogOut, Gift, Sun, Moon, Layers, Megaphone, CreditCard, UserCog, Sparkles, BadgeCheck, LineChart, UserSearch, Network, MapPin, MessageSquare, ClipboardList, Flag, Presentation, CalendarCheck, Activity,
 } from 'lucide-react';
 import { useTheme } from '../../contexts/ThemeContext';
 
@@ -18,6 +18,7 @@ const NAV_GROUPS: { titre: string; items: NavItem[] }[] = [
       { to: '/admin', icon: BarChart3, label: 'Tableau de bord', end: true },
       { to: '/admin/statistiques', icon: LineChart, label: 'Statistiques' },
       { to: '/admin/utilisateurs', icon: UserSearch, label: 'Parcours des visiteurs' },
+      { to: '/admin/sante', icon: Activity, label: 'Santé technique' },
     ],
   },
   {
