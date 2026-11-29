@@ -173,6 +173,11 @@ export default function RegisterStep2({ data, onChange, onNext, onPrev, onRepren
           <p className="text-[13px] font-semibold text-white">
             {sur ? 'Nous avons trouvé votre établissement dans l\'annuaire' : 'Votre établissement est peut-être déjà référencé'}
           </p>
+          <p className="text-[12px] leading-snug text-[#c8c8d4]">
+            Pass Navigay a créé cette fiche automatiquement, à partir d'informations publiques. Si c'est bien la vôtre,
+            reprenez-la : vous pourrez ensuite la modifier et la personnaliser (textes, photos, horaires…) pour donner envie
+            aux membres de l'appli de venir chez vous.
+          </p>
           {existantes.map((f) => (
             <div key={f.id} className="flex items-center gap-3 rounded-[8px] px-3 py-2" style={{ background: '#0a0a0f' }}>
               <div className="flex-1 min-w-0">
@@ -191,8 +196,8 @@ export default function RegisterStep2({ data, onChange, onNext, onPrev, onRepren
             </div>
           ))}
           <p className="text-[11.5px] text-[#a0a0b0]">
-            Reprendre la fiche existante garde ses avis et ses favoris, et c'est plus rapide.{' '}
-            <button type="button" onClick={() => setIgnorerExistantes(true)} className="underline hover:text-white">Non, c'est un autre établissement</button>
+            En la reprenant, vous gardez ses avis et ses favoris, et c'est plus rapide.{' '}
+            <button type="button" onClick={() => setIgnorerExistantes(true)} className="underline hover:text-white">Non, ce n'est pas mon établissement</button>
           </p>
         </div>
       )}
