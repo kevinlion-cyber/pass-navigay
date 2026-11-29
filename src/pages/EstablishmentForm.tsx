@@ -35,7 +35,7 @@ export default function EstablishmentForm() {
   const loadEstablishment = useCallback(async () => {
     setLoading(true);
     const { data } = await supabase
-      .from('establishments')
+      .from('etablissements_publics')
       .select('*')
       .eq('id', id!)
       .maybeSingle();

@@ -51,7 +51,7 @@ export default function PartnerLayout() {
       }
 
       const { data, error } = await supabase
-        .from('establishments')
+        .from('etablissements_publics')
         .select('*')
         .eq('owner_id', session.user.id)
         .order('created_at', { ascending: true });

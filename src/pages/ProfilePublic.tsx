@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { MessageCircle, Crown, Clock, Calendar, Sparkles, Heart, Star, MapPin, Zap, Music, Quote, ShieldCheck, Images } from 'lucide-react';
+import { MessageCircle, UserPlus, Crown, Clock, Calendar, Sparkles, Heart, Star, MapPin, Zap, Music, Quote, ShieldCheck, Images } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../contexts/AuthContext';
 import type { Profile, ProfileVisibility, Establishment } from '../lib/types';
@@ -58,7 +58,7 @@ type ProfileReview = { rating: number; comment: string; created_at: string; esta
 
 export default function ProfilePublic() {
   const { userId } = useParams<{ userId: string }>();
-  const { user, profile: myProfile } = useAuth();
+  const { user, profile: myProfile, loading: authLoading } = useAuth();
   const navigate = useNavigate();
 
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -69,6 +69,10 @@ export default function ProfilePublic() {
   const [premiumGateOpen, setPremiumGateOpen] = useState(false);
 
   const loadData = useCallback(async () => {
+    // Un visiteur non connecté ne voit aucun membre (migration 85) : rien n'est chargé,
+    // il est invité à créer son compte.
+    if (authLoading) return;
+    if (!user) { setProfile(null); setLoading(false); return; }
     setLoading(true);
     const [profileRes, favRes, reviewsRes] = await Promise.all([
       supabase.from('public_profiles').select('*').eq('id', userId!).maybeSingle(),
@@ -96,7 +100,7 @@ export default function ProfilePublic() {
       setReviews(reviewsRes.data as unknown as ProfileReview[]);
     }
     setLoading(false);
-  }, [userId]);
+  }, [userId, user, authLoading]);
 
   useEffect(() => {
     if (!userId) return;
@@ -120,6 +124,24 @@ export default function ProfilePublic() {
     return (
       <div className="flex justify-center py-20">
         <LoadingSpinner size={32} />
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="max-w-sm mx-auto text-center py-16 px-4 space-y-4">
+        <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center mx-auto">
+          <UserPlus size={22} className="text-primary" />
+        </div>
+        <h1 className="text-lg font-semibold text-gray-900 dark:text-white">Rejoins la communauté</h1>
+        <p className="text-sm text-gray-500 dark:text-gray-400 leading-relaxed">
+          Les profils des membres sont visibles une fois connecté·e. Crée ton compte pour découvrir la communauté Pass Navigay.
+        </p>
+        <div className="space-y-2">
+          <button onClick={() => navigate('/inscription')} className="btn-primary w-full">Créer mon compte</button>
+          <button onClick={() => navigate('/connexion')} className="btn-secondary w-full">J'ai déjà un compte</button>
+        </div>
       </div>
     );
   }

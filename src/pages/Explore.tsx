@@ -267,7 +267,7 @@ export default function Explore() {
     const currentPage = reset ? 0 : page;
 
     let query = supabase
-      .from('establishments')
+      .from('etablissements_publics')
       .select('*')
       .range(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE - 1)
       // Priorité d'affichage : Sponsors → Pros → ordre alphabétique.
@@ -450,7 +450,7 @@ export default function Explore() {
     setSelectedPinId(id);
     if (!id) { setLieuEpingle(null); return; }
 
-    const { data } = await supabase.from('establishments').select('*').eq('id', id).maybeSingle();
+    const { data } = await supabase.from('etablissements_publics').select('*').eq('id', id).maybeSingle();
     if (data) setLieuEpingle(data as Establishment);
     // Le temps que la fiche soit posée par React.
     // Sur téléphone (page qui défile en entier), « nearest » amène la fiche sans faire

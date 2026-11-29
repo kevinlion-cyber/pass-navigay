@@ -99,13 +99,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [profile, user, loading]);
 
   const signUp = async (email: string, password: string, username: string) => {
-    const { data: existing } = await supabase
-      .from('public_profiles')
-      .select('id')
-      .eq('username', username)
-      .maybeSingle();
+    // Vérification par une fonction qui répond seulement oui / non : un visiteur ne peut
+    // plus lire les profils (migration 85).
+    const { data: libre } = await supabase.rpc('pseudo_disponible', { p_username: username });
 
-    if (existing) {
+    if (libre === false) {
       return { error: 'Ce pseudo est déjà pris.' };
     }
 

@@ -594,6 +594,11 @@ Rapport d'audit complet : document « Audit initial PassNavigay » (Claude Docs)
   secret `HUBSPOT_TOKEN`). Jamais de données intimes ni de montants. Compte supprimé → effacement HubSpot.
 * **Prix Stripe fixes** (27/11/2026) : mensuels repérés par `lookup_key` (`pn_premium_mensuel`,
   `pn_pro_mensuel`), annuels par identifiant ; montant vérifié avant chaque paiement (refus si différent).
+* **Discrétion** (migration 85, 29/11/2026, audit externe lot 1) : aucun profil lisible sans compte (`nombre_membres()`,
+  `pseudo_disponible()` pour le public). Colonnes internes des fiches (`stripe_customer_id`, `stripe_subscription_id`,
+  `contact_email`, `outreach_sent_at`) illisibles depuis le site : lire la vue `etablissements_publics`, jamais
+  `establishments.select('*')`. **Nouvelle colonne sur `establishments` = relancer le bloc 2 de la migration 85.**
+  Badge `is_verified` et preuve de consentement protégés ; `is_blocked_between` réservé aux deux comptes concernés.
 * **Recherche** : `src/lib/recherche.ts` (`motifRecherche`) pour tout filtre `or(...)` construit avec un texte tapé.
 
 Tâches planifiées (pg_cron) : `pn-expire-offres` (3 h 15 UTC), `pn-purge-rgpd` (3 h 45 UTC), `pn-purge-avis-supprimes` (3 h 50 UTC), `pn-hubspot` (toutes les 10 min, si besoin).

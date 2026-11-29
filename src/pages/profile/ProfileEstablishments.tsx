@@ -17,7 +17,7 @@ export default function ProfileEstablishments({ userId }: ProfileEstablishmentsP
   useEffect(() => {
     const load = async () => {
       const { data } = await supabase
-        .from('establishments')
+        .from('etablissements_publics')
         .select('*')
         .eq('owner_id', userId)
         .order('created_at', { ascending: false });

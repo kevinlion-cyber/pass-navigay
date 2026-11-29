@@ -282,3 +282,12 @@ Leçon R5 : toujours `git add -A` et vérifier la construction depuis une copie 
 
 ### R28 — Texte « fiche créée automatiquement » (29/11/2026)
 - Encadré de l'étape 2 et page de revendication : la fiche a été créée automatiquement par Pass Navigay à partir d'informations publiques ; en la reprenant, le gérant pourra la modifier et la personnaliser (textes, photos, horaires…) pour les membres. Choix explicite : « C'est le mien » ou « Non, ce n'est pas mon établissement ».
+
+### R29 — Audit externe, lot 1 : discrétion des membres et des données internes (29/11/2026)
+Suite au rapport « Rapport_Audit_Complet_Pass_Navigay » (constats A01, A02, A03, A05, A06). Migration `85_discretion_membres.sql`, retour arrière `85_retour_arriere.sql` (fourni à part).
+- **A01** — un visiteur non connecté ne peut plus lire aucun profil (`public_profiles` réservée aux comptes connectés). Décision de Kévin : il est invité à créer son compte. Sur une fiche, les avis restent lisibles mais l'auteur s'affiche « Membre Pass Navigay » avec un lien « Crée ton compte ». Nombre de membres (page Membres, page /pros) : fonction `nombre_membres()` (un nombre, rien d'autre). Pseudo libre à l'inscription : `pseudo_disponible()` (oui / non).
+- **A02** — les identifiants Stripe, l'e-mail et la date de prospection des fiches ne sont plus lisibles depuis le site (droits par colonne). Le site lit la vue `etablissements_publics` (toutes les autres colonnes). ⚠ Une nouvelle colonne ajoutée à `establishments` doit être autorisée : relancer le bloc 2 de la migration 85. Le bouton « Gérer mon abonnement » ne vérifie plus l'identifiant Stripe dans le navigateur : c'est le serveur qui répond.
+- **A03** — un membre ne peut plus se donner le badge « vérifié » (`protect_profile_privileges`).
+- **A05** — la date et la version du consentement aux données sensibles ne s'écrivent que par `give_sensitive_consent` / `withdraw_sensitive_consent` (déclencheur `trg_proteger_preuve_consentement`) ; version acceptée seulement au format `v1-2026-11`.
+- **A06** — `is_blocked_between` ne répond qu'à l'un des deux comptes concernés (plus moyen de sonder qui a bloqué qui) ; plus appelable sans compte.
+- Tests : 29 cas sur base locale (visiteur, membre tiers, membre qui bloque et propriétaire, admin, service), migration relancée deux fois sans erreur ; écrans visiteur / membre / admin sur copie locale (fiche, membres, /pros, carte, favoris, admin établissements) sans erreur ; typecheck, lint, build.

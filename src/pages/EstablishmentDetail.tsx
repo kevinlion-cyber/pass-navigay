@@ -121,7 +121,7 @@ export default function EstablishmentDetail() {
   const loadAll = useCallback(async () => {
     setLoading(true);
     // 1) Résoudre la fiche par slug (URL propre) ou par id (ancienne URL).
-    const estRes = await supabase.from('establishments').select('*')
+    const estRes = await supabase.from('etablissements_publics').select('*')
       .eq(slug ? 'slug' : 'id', (slug || id)!).maybeSingle();
     let est = estRes.data as Establishment | null;
 
@@ -130,7 +130,7 @@ export default function EstablishmentDetail() {
     // existe. La base garantit désormais l'adresse (migration 59), ce repli reste
     // le filet pour les liens déjà partagés et pour tout import futur.
     if (!est && slug && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(slug)) {
-      const byId = await supabase.from('establishments').select('*').eq('id', slug).maybeSingle();
+      const byId = await supabase.from('etablissements_publics').select('*').eq('id', slug).maybeSingle();
       est = byId.data as Establishment | null;
       if (est?.slug) navigate(`/lieu/${est.slug}`, { replace: true });
     }
@@ -157,7 +157,9 @@ export default function EstablishmentDetail() {
       // Auteurs récupérés via la vue publique (la table profiles n'est plus lisible en direct).
       const authorIds = [...new Set(reviewsData.map((r) => r.user_id).filter(Boolean))];
       let authorsMap: Record<string, { username: string; avatar_url: string | null }> = {};
-      if (authorIds.length) {
+      // Un visiteur non connecté ne voit pas qui a écrit l'avis (migration 85) : il est
+      // invité à créer son compte pour découvrir les membres.
+      if (authorIds.length && user) {
         const { data: authors } = await supabase
           .from('public_profiles')
           .select('id, username, avatar_url')
@@ -633,13 +635,27 @@ export default function EstablishmentDetail() {
           )}
 
           <div className="space-y-3">
+            {!user && reviews.length > 0 && (
+              <p className="text-xs text-gray-500 dark:text-gray-400">
+                Les membres sont visibles une fois connecté·e.{' '}
+                <button
+                  type="button"
+                  onClick={() => showAuthGate('Crée ton compte pour découvrir les membres de la communauté.')}
+                  className="text-primary font-medium hover:underline"
+                >
+                  Crée ton compte
+                </button>
+              </p>
+            )}
             {reviews.map((review) => {
               const u = review.user as unknown as { username: string; avatar_url: string | null } | undefined;
               return (
                 <div key={review.id} className="card p-4">
                   <div className="flex items-center gap-3 mb-2">
                     <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-xs font-medium text-primary overflow-hidden">
-                      {u?.avatar_url ? (
+                      {!user ? (
+                        <Users size={14} />
+                      ) : u?.avatar_url ? (
                         <img loading="lazy" decoding="async" src={u.avatar_url} alt="" className="w-full h-full object-cover" />
                       ) : (
                         u?.username?.charAt(0).toUpperCase() || '?'
@@ -647,7 +663,15 @@ export default function EstablishmentDetail() {
                     </div>
                     <div className="flex-1">
                       <span className="text-sm font-medium text-gray-900 dark:text-white">
-                        {u?.username || 'Anonyme'}
+                        {!user ? (
+                          <button
+                            type="button"
+                            onClick={() => showAuthGate('Crée ton compte pour découvrir les membres de la communauté.')}
+                            className="hover:text-primary transition-colors"
+                          >
+                            Membre Pass Navigay
+                          </button>
+                        ) : (u?.username || 'Anonyme')}
                       </span>
                       <div className="flex items-center gap-3 mt-0.5">
                         <StarRating rating={review.rating} size={12} />

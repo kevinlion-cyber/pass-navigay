@@ -160,7 +160,7 @@ export default function EstablishmentEditSidebar({ establishmentId, onClose, onR
 
     try {
       const [estRes, photosRes] = await Promise.all([
-        supabase.from('establishments').select('*').eq('id', establishmentId).single(),
+        supabase.from('etablissements_publics').select('*').eq('id', establishmentId).single(),
         supabase.from('establishment_photos').select('*').eq('establishment_id', establishmentId).order('order_index', { ascending: true }),
       ]);
       if (estRes.error) throw estRes.error;

@@ -29,7 +29,7 @@ export default function AdminEstablishments() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      let query = supabase.from('establishments').select('*', { count: 'exact' });
+      let query = supabase.from('etablissements_publics').select('*', { count: 'exact' });
 
       if (catFilter !== 'all') query = query.eq('category', catFilter);
       if (cityFilter !== 'all') query = query.eq('city', cityFilter);
