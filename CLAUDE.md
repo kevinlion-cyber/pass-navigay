@@ -599,6 +599,9 @@ Rapport d'audit complet : document « Audit initial PassNavigay » (Claude Docs)
   `contact_email`, `outreach_sent_at`) illisibles depuis le site : lire la vue `etablissements_publics`, jamais
   `establishments.select('*')`. **Nouvelle colonne sur `establishments` = relancer le bloc 2 de la migration 85.**
   Badge `is_verified` et preuve de consentement protégés ; `is_blocked_between` réservé aux deux comptes concernés.
+* **Effacements et Charte** (migration 86, 29/11/2026, audit externe lot 2) : `hubspot_contacts` = toute personne
+  envoyée à HubSpot (effacement à la suppression du compte). Badge Charte retiré à chaque changement de gérant
+  (`pn_charte_nouveau_gerant`), une signature par gérant. `claim-approve` autonome, nom échappé dans l'e-mail.
 * **Recherche** : `src/lib/recherche.ts` (`motifRecherche`) pour tout filtre `or(...)` construit avec un texte tapé.
 
 Tâches planifiées (pg_cron) : `pn-expire-offres` (3 h 15 UTC), `pn-purge-rgpd` (3 h 45 UTC), `pn-purge-avis-supprimes` (3 h 50 UTC), `pn-hubspot` (toutes les 10 min, si besoin).

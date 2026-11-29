@@ -62,14 +62,22 @@ Deno.serve(async (req: Request) => {
       return json({ success: true, skipped: "not_configured" });
     }
 
-    // Marqué avant l'envoi : deux appels simultanés ne partent pas deux fois.
-    await svc.from("user_reports").update({ alerted_at: new Date().toISOString() }).eq("id", report.id);
+    // Réservé avant l'envoi, en une seule opération : si deux appels arrivent en même temps,
+    // un seul obtient la ligne (l'autre ne trouve plus alerted_at vide) — pas de double e-mail.
+    const { data: reserve } = await svc.from("user_reports")
+      .update({ alerted_at: new Date().toISOString() })
+      .eq("id", report.id).is("alerted_at", null)
+      .select("id");
+    if (!reserve?.length) return json({ success: true, skipped: "already_alerted" });
 
     const site = Deno.env.get("PUBLIC_SITE_URL") || "https://passnavigay.com";
     const reason = REASONS[report.reason] ?? report.reason;
     const where = report.context === "conversation" ? "depuis une conversation" : "depuis un profil";
     const urgent = report.reason === "mineur" || report.reason === "harcelement";
-    const res = await fetch("https://api.resend.com/emails", {
+    // Jusqu'à 3 essais (panne passagère de Resend). En cas d'échec définitif, le signalement
+    // est remis « non alerté » pour qu'un nouvel appel puisse renvoyer l'alerte
+    // (audit externe A14 : avant, il était marqué alerté même si l'e-mail n'était jamais parti).
+    const envoyer = () => fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${resendKey}` },
       body: JSON.stringify({
@@ -82,8 +90,20 @@ Deno.serve(async (req: Request) => {
 <p style="color:#888;font-size:12px">Par discrétion, cet email ne contient ni nom ni message.</p>`,
       }),
     });
-    if (!res.ok) {
-      console.error("report-alert: Resend", res.status);
+    let res: Response | null = null;
+    for (let essai = 0; essai < 3; essai++) {
+      if (essai) await new Promise((r) => setTimeout(r, 800 * essai));
+      try {
+        res = await envoyer();
+        if (res.ok || (res.status >= 400 && res.status < 500 && res.status !== 429)) break;
+      } catch (e) {
+        console.error("report-alert: réseau", e);
+        res = null;
+      }
+    }
+    if (!res?.ok) {
+      console.error("report-alert: Resend", res?.status ?? "réseau");
+      await svc.from("user_reports").update({ alerted_at: null }).eq("id", report.id);
       return json({ error: "Envoi impossible" }, 502);
     }
     return json({ success: true });

@@ -57,5 +57,14 @@ export async function reportMember(
       : "Le signalement n'a pas pu être envoyé. Réessaie.");
   }
   // Alerte email à l'équipe (au mieux : le signalement est déjà enregistré).
-  if (data) supabase.functions.invoke('report-alert', { body: { reportId: data } }).catch(() => {});
+  // Si l'envoi échoue (le serveur remet alors le signalement « non alerté »), on réessaie
+  // deux fois, à 10 s puis 60 s. Le signalement reste visible dans Admin → Signalements quoi qu'il arrive.
+  if (data) {
+    const alerter = (reste: number[]) => {
+      supabase.functions.invoke('report-alert', { body: { reportId: data } })
+        .then(({ error: e }) => { if (e && reste.length) setTimeout(() => alerter(reste.slice(1)), reste[0]); })
+        .catch(() => { if (reste.length) setTimeout(() => alerter(reste.slice(1)), reste[0]); });
+    };
+    alerter([10_000, 60_000]);
+  }
 }

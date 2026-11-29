@@ -143,7 +143,7 @@ async function envoyerMembre(svc: SupabaseClient, l: Ligne) {
     pn_premium_fin: jour(p.premium_expires_at),
     pn_base_marketing: BASE_MARKETING,
   });
-  return { contact };
+  return { contact, personne: p.id as string };
 }
 
 async function envoyerEtablissement(svc: SupabaseClient, l: Ligne) {
@@ -178,7 +178,7 @@ async function envoyerEtablissement(svc: SupabaseClient, l: Ligne) {
       if (a.status >= 300) throw erreurHs("lien contact ↔ entreprise", a);
     }
   }
-  return { contact, company };
+  return { contact, company, personne: contact ? (e.owner_id as string) : undefined };
 }
 
 async function effacer(l: Ligne) {
@@ -199,7 +199,7 @@ async function traiter(svc: SupabaseClient) {
   let envoyes = 0, ignores = 0, erreurs = 0;
   for (const l of lignes as Ligne[]) {
     try {
-      const r: { ignore?: string; contact?: string; company?: string } =
+      const r: { ignore?: string; contact?: string; company?: string; personne?: string } =
         l.cible === "membre" ? await envoyerMembre(svc, l)
         : l.cible === "etablissement" ? await envoyerEtablissement(svc, l)
         : await effacer(l);
@@ -210,6 +210,11 @@ async function traiter(svc: SupabaseClient) {
           a_faire: false, envoye_le: r.ignore ? null : new Date().toISOString(), derniere_erreur: r.ignore ? `ignoré : ${r.ignore}` : null,
           ...(r.contact ? { hubspot_contact_id: r.contact } : {}), ...(r.company ? { hubspot_company_id: r.company } : {}),
         }).eq("id", l.id);
+      }
+      // Audit externe A12 : toute personne envoyée à HubSpot (membre ou gérant) est notée, pour
+      // que la suppression de son compte demande bien l'effacement, même si sa fiche a changé de main.
+      if (r.personne && r.contact) {
+        await svc.from("hubspot_contacts").upsert({ user_id: r.personne, hubspot_contact_id: r.contact, envoye_le: new Date().toISOString() });
       }
       if (r.ignore) ignores++; else envoyes++;
     } catch (e) {

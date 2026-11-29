@@ -291,3 +291,12 @@ Suite au rapport « Rapport_Audit_Complet_Pass_Navigay » (constats A01, A02, A0
 - **A05** — la date et la version du consentement aux données sensibles ne s'écrivent que par `give_sensitive_consent` / `withdraw_sensitive_consent` (déclencheur `trg_proteger_preuve_consentement`) ; version acceptée seulement au format `v1-2026-11`.
 - **A06** — `is_blocked_between` ne répond qu'à l'un des deux comptes concernés (plus moyen de sonder qui a bloqué qui) ; plus appelable sans compte.
 - Tests : 29 cas sur base locale (visiteur, membre tiers, membre qui bloque et propriétaire, admin, service), migration relancée deux fois sans erreur ; écrans visiteur / membre / admin sur copie locale (fiche, membres, /pros, carte, favoris, admin établissements) sans erreur ; typecheck, lint, build.
+
+### R30 — Audit externe, lot 2 : effacements et fiabilité (29/11/2026)
+Constats A12, A14, A15, A16, A17. Migration `86_effacements_charte.sql`, retour arrière `86_retour_arriere.sql` (fourni à part). Fonctions à redéployer : `hubspot-sync`, `report-alert`, `claim-approve`, `delete-account`, `comptes-inactifs`.
+- **A12** — HubSpot : toute personne envoyée (membre ou gérant) est notée dans `hubspot_contacts` ; la suppression de son compte demande l'effacement HubSpot même si sa fiche a été détachée avant (c'est ce que fait la suppression de compte).
+- **A14** — alerte de signalement : réservation en une seule opération (pas de double e-mail), 3 essais, et en cas d'échec le signalement redevient « non alerté » ; le navigateur réessaie à 10 s puis 60 s.
+- **A15** — Charte : badge retiré quand la fiche change de gérant ou n'en a plus (fiches concernées nettoyées par la migration) ; chaque gérant peut signer en son nom (une signature par fiche, version et gérant).
+- **A16** — e-mail « votre page est validée » : nom de la fiche neutralisé (pas de code HTML possible) ; `claim-approve` rendue autonome.
+- **A17** — suppression de compte (volontaire ou inactivité) : fichiers lus page par page (plus de limite à 1 000), sous-dossiers traités après lecture, 3 essais par lot, fichiers restants signalés dans les journaux.
+- Tests : migration et retour arrière sur base locale (signatures de deux gérants successifs, badge, effacement d'un gérant détaché) ; fonction HubSpot avec faux HubSpot ; suppression de fichiers sur faux stockage (2 503 fichiers, dossiers intercalés, panne) ; vérification des types des 5 fonctions ; typecheck, lint, build.
