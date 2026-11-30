@@ -403,6 +403,17 @@ def campagne():
     test("Avis supprimés : un membre lit les copies et motifs", "user", a,
          "select motif_detail, auteur_informe_le from public.avis_supprimes", gravite="MOYEN")
 
+    # ---------- Annonce des CGU (migration 95) ----------
+    test("Annonce CGU : un visiteur lit les traces d'envoi", "anon", None, "select * from public.annonces_cgu_envois",
+         gravite="MOYEN")
+    test("Annonce CGU : un membre lit les traces d'envoi", "user", a, "select * from public.annonces_cgu_envois",
+         gravite="MOYEN")
+    test("Annonce CGU : un membre écrit une trace d'envoi", "user", a,
+         "insert into public.annonces_cgu_envois (profile_id, version) values (%s, '2027-01-01') returning version",
+         (a,), gravite="MOYEN")
+    test("Annonce CGU : un membre active le bandeau (app_settings)", "user", a,
+         "update public.app_settings set value='{}' where key='legal_cgu' returning key", gravite="ÉLEVÉ")
+
     # ---------- Admin ----------
     ad = U["admin"]
     test("Admin SANS double authentification : lire les profils des autres", "user", ad,
