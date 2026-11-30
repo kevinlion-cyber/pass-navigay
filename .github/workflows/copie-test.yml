@@ -1,0 +1,79 @@
+# Test d'intrusion (autorisé par Kévin le 30/11/2026) — installation de la COPIE DE TEST.
+# Branche « test-intrusion » uniquement : ce fichier n'existe pas sur main.
+#
+# Installe toutes les migrations du dépôt dans le projet Supabase de TEST
+# (passnavigay-test, réf. rqkxmmzvjnxegyymhrtk). Ne touche JAMAIS à la production :
+#  - le secret TEST_DB_URL doit contenir la référence du projet de test, sinon arrêt ;
+#  - toute adresse de la production trouvée dans les migrations est remplacée par celle
+#    du projet de test, et les tâches planifiées qui appellent des fonctions sont retirées.
+# Se relance en modifiant test-intrusion/declencheur.txt.
+name: Copie de test (test d'intrusion)
+
+on:
+  push:
+    branches: [test-intrusion]
+    paths:
+      - test-intrusion/declencheur.txt
+      - .github/workflows/copie-test.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: copie-test
+  cancel-in-progress: false
+
+jobs:
+  installer:
+    name: Installer la base de test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TEST_DB_URL: ${{ secrets.TEST_DB_URL }}
+      REF_TEST: rqkxmmzvjnxegyymhrtk
+      REF_PROD: fbblzyiotqjmqxexvogs
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sécurité — vérifier qu'on vise bien la copie de test
+        run: |
+          if [ -z "$TEST_DB_URL" ]; then echo "::error::Secret TEST_DB_URL absent : rien n'est fait."; exit 1; fi
+          case "$TEST_DB_URL" in *"$REF_PROD"*) echo "::error::Adresse de PRODUCTION détectée : arrêt."; exit 1;; esac
+          case "$TEST_DB_URL" in *"$REF_TEST"*) echo "Cible : projet de test ($REF_TEST).";; *) echo "::error::Ce n'est pas le projet de test : arrêt."; exit 1;; esac
+
+      - name: Outils PostgreSQL
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client >/dev/null
+
+      - name: Base déjà installée ?
+        id: etat
+        run: |
+          deja=$(psql "$TEST_DB_URL" -tAc "select to_regclass('public.profiles') is not null")
+          echo "deja=$deja" >> "$GITHUB_OUTPUT"
+          echo "Déjà installée : $deja"
+
+      - name: Appliquer les migrations (dans l'ordre, arrêt à la première erreur)
+        if: steps.etat.outputs.deja != 't'
+        run: |
+          mkdir -p /tmp/mig
+          n=0
+          for f in $(ls supabase/migrations/*.sql | sort); do
+            n=$((n+1))
+            sed "s/$REF_PROD/$REF_TEST/g" "$f" > /tmp/mig/courant.sql
+            echo "::group::[$n] $(basename "$f")"
+            if ! psql "$TEST_DB_URL" -v ON_ERROR_STOP=1 -q -f /tmp/mig/courant.sql; then
+              echo "::endgroup::"
+              echo "::error::Échec sur la migration $(basename "$f") (n° $n)."
+              exit 1
+            fi
+            echo "::endgroup::"
+          done
+          echo "$n migrations appliquées."
+
+      - name: Retirer les tâches planifiées qui appellent des fonctions
+        run: |
+          psql "$TEST_DB_URL" -v ON_ERROR_STOP=1 -c "select cron.unschedule(jobname) from cron.job where command ilike '%http_post%' or command ilike '%functions/v1%';" || true
+          psql "$TEST_DB_URL" -c "select jobname, schedule from cron.job order by jobname;" || true
+
+      - name: Premier constat — tables du schéma public sans RLS
+        run: |
+          psql "$TEST_DB_URL" -c "select c.relname as table_sans_rls from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r' and not c.relrowsecurity order by 1;"
