@@ -6,7 +6,8 @@ import toast from 'react-hot-toast';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../contexts/AuthContext';
 import { useCategories } from '../contexts/CategoriesContext';
-import type { Establishment, EstablishmentPhoto, Event, Promotion, Review, CategoryKey, OpeningHours } from '../lib/types';
+import type { Establishment, EstablishmentPhoto, Event, Promotion, AvisPublic, CategoryKey, OpeningHours } from '../lib/types';
+import { CATEGORIE_ANONYME, TEXTE_AVIS_ANONYMES, TEXTE_AVANT_AVIS_ANONYME } from '../lib/avis';
 import StarRating from '../components/ui/StarRating';
 import ShieldRating from '../components/ui/ShieldRating';
 import LoadingSpinner from '../components/ui/LoadingSpinner';
@@ -79,7 +80,7 @@ export default function EstablishmentDetail() {
   const [photos, setPhotos] = useState<EstablishmentPhoto[]>([]);
   const [events, setEvents] = useState<Event[]>([]);
   const [promotions, setPromotions] = useState<Promotion[]>([]);
-  const [reviews, setReviews] = useState<Review[]>([]);
+  const [reviews, setReviews] = useState<AvisPublic[]>([]);
   const [isFavorite, setIsFavorite] = useState(false);
   const [loading, setLoading] = useState(true);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
@@ -145,29 +146,15 @@ export default function EstablishmentDetail() {
       supabase.from('establishment_photos').select('*').eq('establishment_id', eid).order('order_index'),
       supabase.from('events').select('*').eq('establishment_id', eid).or(`event_date.gte.${new Date().toISOString()},end_date.gte.${new Date().toISOString()}`).order('event_date'),
       supabase.from(isPremium ? 'promotions' : 'public_promotions').select('*').eq('establishment_id', eid).gte('valid_until', new Date().toISOString()),
-      supabase.from('reviews').select('*').eq('establishment_id', eid).order('created_at', { ascending: false }),
+      // Vue avis_publics (migration 93) : jamais l'identifiant de l'auteur ; avis anonymes sur les fiches Coquin 18+.
+      supabase.from('avis_publics').select('*').eq('establishment_id', eid).order('created_at', { ascending: false }),
     ]);
 
     setEstablishment(est);
     if (photosRes.data) setPhotos(photosRes.data as EstablishmentPhoto[]);
     if (eventsRes.data) setEvents(eventsRes.data as Event[]);
     if (promosRes.data) setPromotions(promosRes.data as Promotion[]);
-    if (reviewsRes.data) {
-      const reviewsData = reviewsRes.data as unknown as Review[];
-      // Auteurs récupérés via la vue publique (la table profiles n'est plus lisible en direct).
-      const authorIds = [...new Set(reviewsData.map((r) => r.user_id).filter(Boolean))];
-      let authorsMap: Record<string, { username: string; avatar_url: string | null }> = {};
-      // Un visiteur non connecté ne voit pas qui a écrit l'avis (migration 85) : il est
-      // invité à créer son compte pour découvrir les membres.
-      if (authorIds.length && user) {
-        const { data: authors } = await supabase
-          .from('public_profiles')
-          .select('id, username, avatar_url')
-          .in('id', authorIds);
-        authorsMap = Object.fromEntries((authors || []).map((a) => [a.id, { username: a.username, avatar_url: a.avatar_url }]));
-      }
-      setReviews(reviewsData.map((r) => ({ ...r, user: authorsMap[r.user_id] })));
-    }
+    if (reviewsRes.data) setReviews(reviewsRes.data as AvisPublic[]);
 
     if (user) {
       const { data: fav } = await supabase
@@ -283,6 +270,7 @@ export default function EstablishmentDetail() {
     ? safetyReviews.reduce((s, r) => s + (r.safety_rating || 0), 0) / safetyReviews.length
     : 0;
   const categoryLabel = categories[establishment.category as CategoryKey]?.label || establishment.category;
+  const avisAnonymes = establishment.category === CATEGORIE_ANONYME;
   const citySlug = (establishment.city || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
   const isOwner = user?.id === establishment.owner_id;
   const openingHours = establishment.opening_hours as OpeningHours | null;
@@ -610,6 +598,11 @@ export default function EstablishmentDetail() {
             </div>
           ) : (
             <div className="card p-4 space-y-4 mb-4">
+              {avisAnonymes && (
+                <p className="text-xs leading-relaxed rounded-lg p-3 bg-primary/5 text-gray-600 dark:text-gray-300 border border-primary/20">
+                  {TEXTE_AVANT_AVIS_ANONYME}
+                </p>
+              )}
               <div className="space-y-3">
                 <div>
                   <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1.5">Qualité</p>
@@ -635,7 +628,10 @@ export default function EstablishmentDetail() {
           )}
 
           <div className="space-y-3">
-            {!user && reviews.length > 0 && (
+            {avisAnonymes && reviews.length > 0 && (
+              <p className="text-xs leading-relaxed text-gray-500 dark:text-gray-400">{TEXTE_AVIS_ANONYMES}</p>
+            )}
+            {!user && !avisAnonymes && reviews.length > 0 && (
               <p className="text-xs text-gray-500 dark:text-gray-400">
                 Les membres sont visibles une fois connecté·e.{' '}
                 <button
@@ -648,12 +644,12 @@ export default function EstablishmentDetail() {
               </p>
             )}
             {reviews.map((review) => {
-              const u = review.user as unknown as { username: string; avatar_url: string | null } | undefined;
+              const u = review.auteur_pseudo ? { username: review.auteur_pseudo, avatar_url: review.auteur_avatar } : undefined;
               return (
                 <div key={review.id} className="card p-4">
                   <div className="flex items-center gap-3 mb-2">
                     <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-xs font-medium text-primary overflow-hidden">
-                      {!user ? (
+                      {!user || review.anonyme ? (
                         <Users size={14} />
                       ) : u?.avatar_url ? (
                         <img loading="lazy" decoding="async" src={u.avatar_url} alt="" className="w-full h-full object-cover" />
@@ -663,7 +659,9 @@ export default function EstablishmentDetail() {
                     </div>
                     <div className="flex-1">
                       <span className="text-sm font-medium text-gray-900 dark:text-white">
-                        {!user ? (
+                        {review.anonyme ? (
+                          review.est_moi ? 'Ton avis (publié anonymement)' : 'Avis anonyme'
+                        ) : !user ? (
                           <button
                             type="button"
                             onClick={() => showAuthGate('Crée ton compte pour découvrir les membres de la communauté.')}
@@ -671,7 +669,7 @@ export default function EstablishmentDetail() {
                           >
                             Membre Pass Navigay
                           </button>
-                        ) : (u?.username || 'Anonyme')}
+                        ) : (u?.username || 'Membre Pass Navigay')}
                       </span>
                       <div className="flex items-center gap-3 mt-0.5">
                         <StarRating rating={review.rating} size={12} />

@@ -190,6 +190,23 @@ export interface Review {
   user?: { username: string; avatar_url: string | null };
 }
 
+// Avis tel que le site le lit (vue avis_publics, migration 93) : jamais l'identifiant de
+// l'auteur. Sur les fiches Coquin 18+, `anonyme` est vrai et pseudo/photo sont vides.
+export interface AvisPublic {
+  id: string;
+  establishment_id: string;
+  rating: number;
+  safety_rating: number | null;
+  comment: string;
+  created_at: string;
+  reply: string | null;
+  reply_at: string | null;
+  anonyme: boolean;
+  auteur_pseudo: string | null;
+  auteur_avatar: string | null;
+  est_moi: boolean;
+}
+
 // Cles « historiques » conservees pour l'autocompletion ; (string & {}) autorise
 // les categories ajoutees dynamiquement par l'admin (A1).
 export type CategoryKey = 'se_loger' | 'shopping' | 'manger' | 'soiree' | 'bien_etre' | 'culture' | 'communaute' | 'services' | 'sport' | 'adulte' | (string & {});

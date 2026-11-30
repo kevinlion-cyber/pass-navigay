@@ -622,6 +622,11 @@ Rapport d'audit complet : document « Audit initial PassNavigay » (Claude Docs)
 * **Santé technique** (migration 91, 29/11/2026) : Admin → Santé (`admin_sante()`), journal `evenements_stripe` écrit par
   `stripe-webhook`. Toute nouvelle tâche planifiée doit s'appeler `pn-…` (elle apparaît alors dans la page) et avoir
   un nom lisible dans `NOMS` (`AdminSante.tsx`). GitHub vérifie aussi les failles des dépendances et l'absence de secrets.
+* **Avis anonymes Coquin 18+ et avis signalés** (migration 93, 30/11/2026, test d'intrusion) : le site lit les avis dans
+  la vue `avis_publics` (jamais `user_id` ; pseudo et photo vides sur les fiches `adulte`), plus jamais dans la table
+  `reviews` (lisible seulement par l'auteur et les admins). Profil public : `avis_du_membre()` (sans les fiches `adulte`).
+  Le gérant signale un avis (`signaler_avis`, Espace pro → Avis) ; l'admin tranche dans Admin → Signalements → Avis
+  signalés (`admin_signalements_avis`). Alerte e-mail : `report-alert` avec `{ avisReportId }`. Textes : `src/lib/avis.ts`.
 * **Recherche** : `src/lib/recherche.ts` (`motifRecherche`) pour tout filtre `or(...)` construit avec un texte tapé.
 
 Tâches planifiées (pg_cron) : `pn-expire-offres` (3 h 15 UTC), `pn-purge-rgpd` (3 h 45 UTC), `pn-purge-avis-supprimes` (3 h 50 UTC), `pn-purge-acceptations` (3 h 55 UTC), `pn-purge-conservation` (3 h 58 UTC), `pn-hubspot` (toutes les 10 min, si besoin).
