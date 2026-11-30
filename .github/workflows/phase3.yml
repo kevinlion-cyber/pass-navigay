@@ -1,0 +1,31 @@
+# Test d'intrusion (autorisé par Kévin le 30/11/2026) — phase 3 : droits et données intimes.
+# Tourne UNIQUEMENT sur la copie de test (vérifié par le script). Comptes et données fictifs,
+# supprimés à la fin. Résultat : onglet « Summary » de l'exécution. Branche test-intrusion uniquement.
+name: Phase 3 - droits et données intimes (copie de test)
+
+on:
+  push:
+    branches: [test-intrusion]
+    paths: [test-intrusion/phase3.txt, test-intrusion/phase3.py]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: copie-test
+  cancel-in-progress: false
+
+jobs:
+  phase3:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TEST_DB_URL: ${{ secrets.TEST_DB_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q "psycopg[binary]==3.2.3"
+      - name: Lancer les tests de la phase 3
+        run: python -I test-intrusion/phase3.py
