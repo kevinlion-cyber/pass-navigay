@@ -84,12 +84,8 @@ export default function ProfilePublic() {
         .select('establishment:establishments(id, name, city, category, logo_url)')
         .eq('user_id', userId!)
         .limit(6),
-      supabase
-        .from('reviews')
-        .select('rating, comment, created_at, establishment:establishments(id, name)')
-        .eq('user_id', userId!)
-        .order('created_at', { ascending: false })
-        .limit(5),
+      // Avis du membre (migration 93) : jamais ceux laissés sur une fiche Coquin 18+.
+      supabase.rpc('avis_du_membre', { p_user: userId!, p_limite: 5 }),
     ]);
 
     if (profileRes.data) setProfile(profileRes.data as Profile);
@@ -100,7 +96,9 @@ export default function ProfilePublic() {
       setFavorites(establishments);
     }
     if (reviewsRes.data) {
-      setReviews(reviewsRes.data as unknown as ProfileReview[]);
+      setReviews((reviewsRes.data as { rating: number; comment: string; created_at: string; establishment_id: string; establishment_name: string }[])
+        .map((r) => ({ rating: r.rating, comment: r.comment, created_at: r.created_at,
+          establishment: { id: r.establishment_id, name: r.establishment_name } })) as unknown as ProfileReview[]);
     }
     setLoading(false);
   }, [userId, user, authLoading]);

@@ -33,6 +33,7 @@ const NOMS: Record<string, string> = {
   'pn-purge-brouillons-evenements': 'Effacement des brouillons d’événements',
   'pn-comptes-inactifs': 'Comptes inactifs (3 ans)',
   'pn-hubspot': 'Envoi vers HubSpot',
+  'pn-purge-signalements-avis': 'Effacement des avis signalés traités (1 an)',
 };
 
 const fmt = (d: string | null) => d

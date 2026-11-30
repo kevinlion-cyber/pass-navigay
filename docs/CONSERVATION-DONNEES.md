@@ -1,6 +1,6 @@
 # Durées de conservation des données — Pass Navigay
 
-Mis à jour le 29/11/2026 (audit externe, constat A13). Document de travail technique : il décrit
+Mis à jour le 30/11/2026 (avis signalés, migration 93) ; créé le 29/11/2026 (audit externe, constat A13). Document de travail technique : il décrit
 ce que fait réellement le site. **Il ne remplace pas une relecture juridique** (politique de
 confidentialité, registre des traitements, analyse d'impact), qui reste à faire.
 
@@ -16,6 +16,7 @@ Netlify (site), Stripe (paiements), Resend (e-mails), HubSpot (fichier clients p
 | Statistiques de visite | Mesure d'audience | Anonymes : intérêt légitime ; reliées au compte : consentement | **13 mois** | Événement / dernière visite | `purge_old_data` chaque nuit (migration 69) |
 | Questionnaire de satisfaction (`survey_responses`) | Améliorer le service | Intérêt légitime | **2 ans** | Réponse | `purge_old_data` |
 | Signalements traités | Modération, sécurité | Intérêt légitime | **1 an** après traitement | Traitement | `purge_old_data` |
+| Avis signalés par les gérants (`signalements_avis` : motif, précisions, copie de l'avis, auteur) | Modération des avis | Intérêt légitime | Tant qu'il est à traiter, puis **1 an** après traitement | Traitement | `pn-purge-signalements-avis` (migration 93) |
 | Copies des avis supprimés par un admin | Justifier la modération | Intérêt légitime | **1 an** | Suppression | `pn-purge-avis-supprimes` (migration 80) |
 | Messages du formulaire de contact | Répondre | Intérêt légitime | **12 mois** | Envoi | Migration 75 |
 | Preuve d'accord avant paiement (case cochée, texte, version) | Prouver le contrat | Obligation légale / défense en justice | **5 ans** | Accord | `pn-purge-acceptations` (migration 87) |

@@ -4,6 +4,8 @@ import toast from 'react-hot-toast';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 import { REPORT_REASONS } from '../../lib/moderation';
+import { useSearchParams } from 'react-router-dom';
+import AdminSignalementsAvis from '../../components/admin/AdminSignalementsAvis';
 
 // Signalements de membres (E4, 24/11/2026). Lecture et traitement réservés aux
 // admins par la base. Les « preuves » sont les derniers messages échangés entre
@@ -34,6 +36,10 @@ const fmt = (d: string) => new Date(d).toLocaleString('fr-FR', { day: 'numeric',
 
 export default function AdminReports() {
   const { profile } = useAuth();
+  // Deux rubriques : membres signalés (E4) et avis signalés par les gérants (migration 93).
+  const [params, setParams] = useSearchParams();
+  const vue: 'membres' | 'avis' = params.get('onglet') === 'avis' ? 'avis' : 'membres';
+  const [avisOuverts, setAvisOuverts] = useState(0);
   const [tab, setTab] = useState<Tab>('open');
   const [reports, setReports] = useState<Report[]>([]);
   const [loading, setLoading] = useState(true);
@@ -60,6 +66,10 @@ export default function AdminReports() {
 
   useEffect(() => { load(); }, [load, tab]);
   useEffect(() => { loadCount(); }, []);
+  useEffect(() => {
+    supabase.from('signalements_avis').select('id', { count: 'exact', head: true }).eq('status', 'open')
+      .then(({ count }) => setAvisOuverts(count || 0));
+  }, [vue]);
 
   const handle = async (r: Report, status: 'resolved' | 'dismissed') => {
     setBusyId(r.id);
@@ -92,7 +102,20 @@ export default function AdminReports() {
           <RefreshCw size={15} /> Rafraîchir
         </button>
       </div>
-      <p className="text-sm text-gray-500 -mt-2">
+      <div className="flex gap-4 border-b border-light-border dark:border-dark-border">
+        {([['membres', `Membres signalés${openCount ? ` (${openCount})` : ''}`], ['avis', `Avis signalés${avisOuverts ? ` (${avisOuverts})` : ''}`]] as const).map(([cle, label]) => (
+          <button
+            key={cle}
+            onClick={() => setParams(cle === 'avis' ? { onglet: 'avis' } : {})}
+            className={`pb-2 text-sm font-medium border-b-2 -mb-px transition-colors ${vue === cle ? 'border-primary text-primary' : 'border-transparent text-gray-500 hover:text-gray-900 dark:hover:text-white'}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {vue === 'avis' ? <AdminSignalementsAvis /> : (<>
+      <p className="text-sm text-gray-500">
         Un membre en a signalé un autre. Le membre signalé n’est pas prévenu. Pour supprimer un compte, passez par la rubrique Membres.
       </p>
 
@@ -169,6 +192,7 @@ export default function AdminReports() {
           );
         })}
       </div>
+      </>)}
     </div>
   );
 }

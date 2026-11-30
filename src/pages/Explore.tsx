@@ -309,7 +309,7 @@ export default function Explore() {
       // 21 allers-retours pour 20 lieux).
       const ids = data.map((e) => e.id);
       const { data: avis } = ids.length
-        ? await supabase.from('reviews').select('establishment_id, rating, safety_rating').in('establishment_id', ids)
+        ? await supabase.from('avis_publics').select('establishment_id, rating, safety_rating').in('establishment_id', ids)
         : { data: [] as { establishment_id: string; rating: number; safety_rating: number | null }[] };
       const parLieu = new Map<string, { rating: number; safety_rating: number | null }[]>();
       for (const a of avis || []) {
