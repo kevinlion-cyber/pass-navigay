@@ -36,6 +36,7 @@ const NOMS: Record<string, string> = {
   'pn-purge-signalements-avis': 'Effacement des avis signalés traités (1 an)',
   'pn-rappel-renouvellement': 'Rappel avant renouvellement annuel (e-mail)',
   'pn-purge-rappels-renouvellement': 'Effacement des traces de rappel (5 ans)',
+  'pn-purge-annonces-cgu': 'Effacement des traces d’annonce des CGU (5 ans)',
 };
 
 const fmt = (d: string | null) => d

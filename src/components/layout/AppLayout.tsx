@@ -5,6 +5,7 @@ import BottomNav from './BottomNav';
 import LiensLegaux, { PiedDePageOrdinateur } from './LiensLegaux';
 import { SensitiveConsentPrompt } from '../ui/SensitiveConsent';
 import LoadingSpinner from '../ui/LoadingSpinner';
+import BandeauCgu from '../BandeauCgu';
 
 /**
  * Coquille du site (en-tête + navigation).
@@ -45,6 +46,7 @@ export default function AppLayout({ requireAuth = false }: { requireAuth?: boole
   return (
     <div className="min-h-screen">
       <Header />
+      <BandeauCgu />
       <main className="pt-14 pb-16 md:pb-0">
         <Outlet />
         {/* Liens légaux pour tous. La page Lieux (hauteur fixe) les place au bas de sa

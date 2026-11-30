@@ -3,6 +3,7 @@ import toast from 'react-hot-toast';
 import { Save, Plus, Trash2 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { LEGAL_CUSTOM_KEY, LegalPage, legalSlugify, parseLegalPages } from '../legal/legalPages';
+import AnnonceCgu from '../../components/admin/AnnonceCgu';
 
 const TABS = [
   { key: 'legal_mentions', label: 'Mentions légales' },
@@ -122,6 +123,8 @@ export default function AdminLegal() {
         <button onClick={handleSave} disabled={saving} className="btn-primary inline-flex items-center gap-2">
           <Save size={16} /> {saving ? 'Enregistrement...' : 'Enregistrer cette page'}
         </button>
+
+        {activeTab === 'legal_cgu' && <AnnonceCgu />}
       </div>
 
       {/* Onglets personnalisés */}

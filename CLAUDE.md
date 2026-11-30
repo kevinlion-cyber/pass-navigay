@@ -633,9 +633,12 @@ Rapport d'audit complet : document « Audit initial PassNavigay » (Claude Docs)
   `rappels_renouvellement` (5 ans). Avis supprimé par un admin : l'auteur est prévenu avec le motif
   (`notifier-avis-supprime`, JWT activé, admin aal2 ; `avis_supprimes.auteur_informe_le`). Suppression d'un compte
   pour manquement : `admin-delete-account` avec `motif` prévient le membre (sans motif : pas d'e-mail).
+* **Annonce des CGU** (migration 95, 30/11/2026) : Admin → Contenu légal → CGU → « Annoncer les nouvelles CGU » :
+  bandeau (`app_settings.cgu_annonce` = `{actif, date}`, composant `BandeauCgu`) et e-mail à chaque compte au moins
+  30 jours avant (fonction `annonce-cgu`, JWT activé, admin aal2, 90 comptes par appel, trace `annonces_cgu_envois`).
 * **Recherche** : `src/lib/recherche.ts` (`motifRecherche`) pour tout filtre `or(...)` construit avec un texte tapé.
 
-Tâches planifiées (pg_cron) : `pn-expire-offres` (3 h 15 UTC), `pn-purge-rgpd` (3 h 45 UTC), `pn-purge-avis-supprimes` (3 h 50 UTC), `pn-purge-acceptations` (3 h 55 UTC), `pn-purge-conservation` (3 h 58 UTC), `pn-hubspot` (toutes les 10 min, si besoin), `pn-purge-signalements-avis` (3 h 52 UTC), `pn-rappel-renouvellement` (8 h 20 UTC), `pn-purge-rappels-renouvellement` (le 1er du mois, 4 h 40 UTC).
+Tâches planifiées (pg_cron) : `pn-expire-offres` (3 h 15 UTC), `pn-purge-rgpd` (3 h 45 UTC), `pn-purge-avis-supprimes` (3 h 50 UTC), `pn-purge-acceptations` (3 h 55 UTC), `pn-purge-conservation` (3 h 58 UTC), `pn-hubspot` (toutes les 10 min, si besoin), `pn-purge-signalements-avis` (3 h 52 UTC), `pn-rappel-renouvellement` (8 h 20 UTC), `pn-purge-rappels-renouvellement` (le 1er du mois, 4 h 40 UTC), `pn-purge-annonces-cgu` (le 1er du mois, 4 h 45 UTC).
 
 Restent à traiter : relecture juridique de la politique de confidentialité et des conditions de vente,
 analyse d'impact (AIPD) et registre des traitements, médiateur de la consommation,
