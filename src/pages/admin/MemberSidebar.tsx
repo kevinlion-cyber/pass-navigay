@@ -329,7 +329,7 @@ export default function MemberSidebar({ memberId, onClose, onRefresh }: MemberSi
       <ConfirmModal
         open={deleteOpen}
         title={`Supprimer le compte de ${profile?.username} ?`}
-        message="Action irréversible. Tout ce qui est rattaché à ce compte sera supprimé définitivement : ses établissements (et leurs photos, événements, promotions, avis), ses avis, ses favoris et ses messages."
+        message="Action irréversible. Tout ce qui est rattaché à ce compte sera supprimé définitivement : ses établissements (et leurs photos, événements, promotions, avis), ses avis, ses favoris et ses messages. Ses abonnements Stripe en cours (Premium et Pro) sont arrêtés immédiatement, sans remboursement automatique."
         confirmLabel="Supprimer définitivement"
         requireText="CONFIRMER"
         onCancel={() => setDeleteOpen(false)}
