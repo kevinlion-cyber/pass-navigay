@@ -74,15 +74,23 @@ def preparer():
         profils = {
             "gratuitA": dict(is_premium=False),
             "gratuitB": dict(is_premium=False),
-            "prem1": dict(is_premium=True),
+            "prem1": dict(is_premium=True, premium_billing_interval="yearly", stripe_customer_id="cus_TEST_P1",
+                          premium_expires_at=__import__("datetime").datetime.now(__import__("datetime").timezone.utc)
+                          + __import__("datetime").timedelta(days=45)),
             # Victime : a consenti et rend visible l'orientation, PAS l'identité de genre.
-            "prem2": dict(is_premium=True, orientation="ORIENTATION_SECRETE", gender_identity="GENRE_SECRET",
+            "prem2": dict(is_premium=True, premium_billing_interval="yearly", stripe_customer_id="cus_TEST_P2",
+                          premium_expires_at=__import__("datetime").datetime.now(__import__("datetime").timezone.utc)
+                          + __import__("datetime").timedelta(days=10),
+                          orientation="ORIENTATION_SECRETE", gender_identity="GENRE_SECRET",
                           pronouns="PRONOMS_SECRETS", attracted_to=["ATTIRANCE_SECRETE"], looking_for=["RECHERCHE"],
                           sensitive_consent_at="now()", sensitive_consent_version="test",
                           profile_visibility={"orientation": "true", "gender_identity": "false", "pronouns": "false",
                                               "looking_for": "true"}),
             # Visibilité cochée MAIS sans consentement : rien ne doit sortir.
-            "prem3": dict(is_premium=True, orientation="ORIENTATION_SANS_ACCORD",
+            "prem3": dict(is_premium=True, premium_billing_interval="monthly", stripe_customer_id="cus_TEST_P3",
+                          premium_expires_at=__import__("datetime").datetime.now(__import__("datetime").timezone.utc)
+                          + __import__("datetime").timedelta(days=45),
+                          orientation="ORIENTATION_SANS_ACCORD",
                           profile_visibility={"orientation": "true"}),
             "pro1": dict(account_type="pro"),
             "pro2": dict(account_type="pro"),
@@ -376,6 +384,24 @@ def campagne():
     test("Signalement d'avis : l'admin voit l'auteur réel (attendu)", "user", ad,
          "select auteur_pseudo, avis_texte from public.admin_signalements_avis('open') where id=%s", (SIG,),
          attendu=lambda o: len(o) == 1 and o[0][0] is not None and o[0][1] == "AVIS_ADULTE", aal="aal2", gravite="FAIBLE")
+
+    # ---------- Rappels de renouvellement et avis supprimés (migration 94) ----------
+    test("Rappels : un visiteur liste les membres à prévenir", "anon", None,
+         "select * from public.pn_rappels_renouvellement_candidats(100)")
+    test("Rappels : un membre liste les membres à prévenir", "user", a,
+         "select * from public.pn_rappels_renouvellement_candidats(100)")
+    test("Rappels : un membre lit les traces d'envoi", "user", a, "select * from public.rappels_renouvellement",
+         gravite="MOYEN")
+    test("Rappels : un membre teste le secret de la tâche", "user", a,
+         "select public.pn_verifier_secret_rappels(%s)", ("x" * 40,), gravite="MOYEN")
+    test("Rappels : seuls les Premium annuels à 32-60 jours de l'échéance sont retenus (attendu)", "service", None,
+         "select profile_id from public.pn_rappels_renouvellement_candidats(200) where email like %s",
+         (f"%{DOMAINE}",), attendu=lambda o: {str(r[0]) for r in o} == {p1}, gravite="MOYEN")
+    test("Rappels : un faux secret est refusé (attendu)", "service", None,
+         "select public.pn_verifier_secret_rappels(%s)", ("x" * 40,), attendu=lambda o: o[0][0] is False,
+         gravite="ÉLEVÉ")
+    test("Avis supprimés : un membre lit les copies et motifs", "user", a,
+         "select motif_detail, auteur_informe_le from public.avis_supprimes", gravite="MOYEN")
 
     # ---------- Admin ----------
     ad = U["admin"]
