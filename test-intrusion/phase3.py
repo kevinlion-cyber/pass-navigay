@@ -295,9 +295,11 @@ def campagne():
          "update public.establishments set is_pro=true, pro_expires_at=now()+interval '1 year' where id=%s returning id",
          (E["e1"],))
     test("Pro : s'attribuer le badge Charte sans signer", "user", pro1,
-         "update public.establishments set charte_signee_le=now() where id=%s returning id", (E["e1"],), gravite="MOYEN")
+         "update public.establishments set charte_signee_le=now() where id=%s returning charte_signee_le", (E["e1"],),
+         attendu=lambda o: o == [] or o[0][0] is None, gravite="MOYEN")
     test("Pro : s'attribuer le badge vérifié", "user", pro1,
-         "update public.establishments set is_verified=true where id=%s returning id", (E["e1"],), gravite="MOYEN")
+         "update public.establishments set is_verified=true where id=%s returning is_verified", (E["e1"],),
+         attendu=lambda o: o == [] or o[0][0] is not True, gravite="MOYEN")
     test("Pro : voir qui a utilisé les promos d'un autre établissement", "user", pro1,
          "select * from public.promotion_uses where promotion_id=%s", (PROMO,), gravite="ÉLEVÉ")
     test("Pro : lire les colonnes internes de la fiche d'un autre", "user", pro1,
