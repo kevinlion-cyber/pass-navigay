@@ -3,6 +3,7 @@ import { Star, Shield, Trash2, Loader2, RotateCcw } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { supabase } from '../../lib/supabase';
 import ConfirmModal from './ConfirmModal';
+import { MOTIFS_AVIS, notifierAvisSupprimes } from '../../lib/avis';
 
 // Avis d'une fiche dans l'admin : suppression d'un avis ou réinitialisation de tous.
 // Les suppressions passent par des fonctions de la base réservées aux admins
@@ -24,6 +25,7 @@ export default function AdminReviewsSection({ establishmentId, establishmentName
   const [aSupprimer, setASupprimer] = useState<Avis | null>(null);
   const [reinitOuvert, setReinitOuvert] = useState(false);
   const [enCours, setEnCours] = useState(false);
+  const [motif, setMotif] = useState('faux_avis');
 
   const charger = useCallback(async () => {
     setLoading(true);
@@ -59,8 +61,11 @@ export default function AdminReviewsSection({ establishmentId, establishmentName
     try {
       const { error } = await supabase.rpc('admin_supprimer_avis', { p_review_id: aSupprimer.id });
       if (error) throw error;
+      // L'auteur est prévenu par e-mail, avec le motif (migration 94).
+      notifierAvisSupprimes([aSupprimer.id], motif);
       setAvis((prev) => prev.filter((a) => a.id !== aSupprimer.id));
-      toast.success('Avis supprimé');
+      toast.success('Avis supprimé ; son auteur est prévenu par e-mail.');
+      setMotif('faux_avis');
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Erreur lors de la suppression');
     }
@@ -71,8 +76,10 @@ export default function AdminReviewsSection({ establishmentId, establishmentName
   const reinitialiser = async () => {
     setEnCours(true);
     try {
+      const ids = avis.map((a) => a.id);
       const { data, error } = await supabase.rpc('admin_reinitialiser_avis', { p_establishment_id: establishmentId });
       if (error) throw error;
+      notifierAvisSupprimes(ids, 'reinitialisation');
       setAvis([]);
       toast.success(`${data ?? 0} avis supprimé${(data ?? 0) > 1 ? 's' : ''}`);
     } catch (err) {
@@ -137,17 +144,28 @@ export default function AdminReviewsSection({ establishmentId, establishmentName
       <ConfirmModal
         open={!!aSupprimer}
         title="Supprimer cet avis ?"
-        message={`L'avis de ${aSupprimer ? auteurs[aSupprimer.user_id] || 'ce membre' : ''} sera retiré de la fiche. Une copie est gardée un an en cas d'erreur.`}
+        message={`L'avis de ${aSupprimer ? auteurs[aSupprimer.user_id] || 'ce membre' : ''} sera retiré de la fiche et son auteur prévenu par e-mail, avec le motif choisi. Une copie est gardée un an en cas d'erreur.`}
         confirmLabel="Supprimer"
         onCancel={() => setASupprimer(null)}
         onConfirm={supprimerUn}
         loading={enCours}
-      />
+      >
+        <label className="block">
+          <span className="block text-xs font-medium text-gray-500 mb-1.5">Motif (envoyé à l'auteur)</span>
+          <select
+            value={motif}
+            onChange={(e) => setMotif(e.target.value)}
+            className="w-full px-3 py-2 rounded-input text-sm bg-light-bg dark:bg-dark-bg border border-light-border dark:border-dark-border text-gray-900 dark:text-white outline-none"
+          >
+            {MOTIFS_AVIS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+          </select>
+        </label>
+      </ConfirmModal>
 
       <ConfirmModal
         open={reinitOuvert}
         title="Réinitialiser tous les avis ?"
-        message={`Les ${avis.length} avis de « ${establishmentName} » seront retirés et la note repartira de zéro. Une copie est gardée un an en cas d'erreur.`}
+        message={`Les ${avis.length} avis de « ${establishmentName} » seront retirés et la note repartira de zéro. Chaque auteur est prévenu par e-mail (motif : remise à zéro des avis de l'établissement). Une copie est gardée un an en cas d'erreur.`}
         confirmLabel="Réinitialiser"
         requireText="EFFACER"
         onCancel={() => setReinitOuvert(false)}

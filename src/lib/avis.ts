@@ -29,6 +29,18 @@ export const MOTIFS_AVIS: { value: string; label: string }[] = [
 
 export const motifAvisLabel = (m: string) => MOTIFS_AVIS.find((x) => x.value === m)?.label ?? m;
 
+// Prévient l'auteur d'un ou plusieurs avis supprimés par un admin, avec le motif
+// (Code de la consommation, art. L111-7-2 ; migration 94). Au mieux : 2 nouveaux essais.
+export function notifierAvisSupprimes(avisIds: string[], motif: string): void {
+  if (!avisIds.length) return;
+  const envoyer = (reste: number[]) => {
+    supabase.functions.invoke('notifier-avis-supprime', { body: { avisIds, motif } })
+      .then(({ error }) => { if (error && reste.length) setTimeout(() => envoyer(reste.slice(1)), reste[0]); })
+      .catch(() => { if (reste.length) setTimeout(() => envoyer(reste.slice(1)), reste[0]); });
+  };
+  envoyer([10_000, 60_000]);
+}
+
 // Signalement par le gérant : la base vérifie qu'il gère bien la fiche de l'avis.
 export async function signalerAvis(reviewId: string, motif: string, details: string): Promise<void> {
   const { data, error } = await supabase.rpc('signaler_avis', {

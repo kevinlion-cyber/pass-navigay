@@ -3,7 +3,7 @@ import { Check, X, Trash2, UserX, Loader2, ExternalLink } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
-import { motifAvisLabel } from '../../lib/avis';
+import { motifAvisLabel, notifierAvisSupprimes } from '../../lib/avis';
 import ConfirmModal from './ConfirmModal';
 
 // Avis signalés par les gérants (migration 93, 30/11/2026). L'admin voit l'auteur réel
@@ -93,9 +93,11 @@ export default function AdminSignalementsAvis() {
         if (s.review_id) {
           const { error } = await supabase.rpc('admin_supprimer_avis', { p_review_id: s.review_id });
           if (error) throw new Error('L’avis n’a pas pu être supprimé.');
+          // L'auteur est prévenu par e-mail, avec le motif du signalement (migration 94).
+          notifierAvisSupprimes([s.review_id], s.motif);
         }
         await cloturer(s, 'resolved', 'avis_supprime');
-        toast.success('Avis supprimé (copie gardée un an).');
+        toast.success('Avis supprimé (copie gardée un an) ; son auteur est prévenu par e-mail.');
       } else {
         if (!s.auteur_id) throw new Error('Le compte de l’auteur n’existe plus.');
         const { data: { session } } = await supabase.auth.getSession();
@@ -106,12 +108,13 @@ export default function AdminSignalementsAvis() {
             apikey: import.meta.env.VITE_SUPABASE_ANON_KEY,
             Authorization: `Bearer ${session?.access_token ?? ''}`,
           },
-          body: JSON.stringify({ userId: s.auteur_id }),
+          // Motif transmis : le membre est prévenu par e-mail de la suppression (CGU, article 4).
+          body: JSON.stringify({ userId: s.auteur_id, motif: `avis abusif signalé (${motifAvisLabel(s.motif).toLowerCase()})` }),
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || 'Le compte n’a pas pu être supprimé.');
         await cloturer(s, 'resolved', 'compte_supprime');
-        toast.success('Compte de l’auteur supprimé, avec ses avis.');
+        toast.success(data.informe ? 'Compte supprimé ; le membre est prévenu par e-mail.' : 'Compte supprimé (e-mail au membre non envoyé).');
       }
       setAction(null);
       load();
@@ -202,8 +205,8 @@ export default function AdminSignalementsAvis() {
         open={!!action}
         title={action?.type === 'compte' ? 'Supprimer l’avis et le compte de son auteur ?' : 'Supprimer cet avis ?'}
         message={action?.type === 'compte'
-          ? `Le compte « ${action.s.auteur_pseudo ?? ''} » sera supprimé définitivement, avec tous ses avis, favoris et messages. Ses abonnements Stripe en cours sont arrêtés immédiatement, sans remboursement. Action irréversible.`
-          : 'L’avis disparaît du site. Une copie est gardée un an pour justifier la décision.'}
+          ? `Le compte « ${action.s.auteur_pseudo ?? ''} » sera supprimé définitivement, avec tous ses avis, favoris et messages. Ses abonnements Stripe en cours sont arrêtés immédiatement, sans remboursement. Le membre est prévenu par e-mail, avec le motif. Action irréversible.`
+          : 'L’avis disparaît du site et son auteur est prévenu par e-mail, avec le motif du signalement. Une copie est gardée un an pour justifier la décision.'}
         confirmLabel={action?.type === 'compte' ? 'Supprimer le compte' : 'Supprimer l’avis'}
         onCancel={() => setAction(null)}
         onConfirm={confirmer}

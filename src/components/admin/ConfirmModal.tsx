@@ -9,9 +9,10 @@ interface ConfirmModalProps {
   onCancel: () => void;
   onConfirm: () => void;
   loading?: boolean;
+  children?: React.ReactNode; // champ complémentaire affiché sous le message (ex. motif)
 }
 
-export default function ConfirmModal({ open, title, message, confirmLabel = 'Confirmer', requireText, onCancel, onConfirm, loading }: ConfirmModalProps) {
+export default function ConfirmModal({ open, title, message, confirmLabel = 'Confirmer', requireText, onCancel, onConfirm, loading, children }: ConfirmModalProps) {
   const [typed, setTyped] = useState('');
 
   useEffect(() => { if (!open) setTyped(''); }, [open]);
@@ -27,6 +28,7 @@ export default function ConfirmModal({ open, title, message, confirmLabel = 'Con
       <div className="bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded-card w-full max-w-sm p-6 space-y-4">
         <h3 className="text-lg font-semibold text-gray-900 dark:text-white">{title}</h3>
         <p className="text-sm text-gray-600 dark:text-gray-400">{message}</p>
+        {children}
 
         {requireText && (
           <div className="space-y-1.5">

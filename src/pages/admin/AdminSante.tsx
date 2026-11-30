@@ -34,6 +34,8 @@ const NOMS: Record<string, string> = {
   'pn-comptes-inactifs': 'Comptes inactifs (3 ans)',
   'pn-hubspot': 'Envoi vers HubSpot',
   'pn-purge-signalements-avis': 'Effacement des avis signalés traités (1 an)',
+  'pn-rappel-renouvellement': 'Rappel avant renouvellement annuel (e-mail)',
+  'pn-purge-rappels-renouvellement': 'Effacement des traces de rappel (5 ans)',
 };
 
 const fmt = (d: string | null) => d

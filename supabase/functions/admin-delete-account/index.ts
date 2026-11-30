@@ -13,6 +13,10 @@ import Stripe from "npm:stripe@14.14.0";
 // Si Stripe échoue, RIEN n'est supprimé : l'admin voit l'erreur et peut réessayer.
 // Un remboursement éventuel reste à faire à la main dans Stripe.
 //
+// 30/11/2026 (CGU, article 4) : si l'admin indique un motif (suppression pour manquement,
+// ex. depuis Admin → Signalements → Avis signalés), le membre est prévenu par e-mail, avec
+// le motif, après la suppression. Sans motif (demande du membre, compte de test) : pas d'e-mail.
+//
 // Fonction autonome (pas d'import ../_shared) : redéployable depuis le tableau de bord.
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -75,7 +79,7 @@ Deno.serve(async (req: Request) => {
     const { data: me } = await svc.from("profiles").select("is_admin").eq("id", user.id).maybeSingle();
     if (!me?.is_admin || !hasAal2(req)) return jsonResponse({ error: "Accès refusé" }, 403);
 
-    const { userId } = await req.json().catch(() => ({}));
+    const { userId, motif } = await req.json().catch(() => ({}));
     if (!userId || typeof userId !== "string") {
       return jsonResponse({ error: "userId requis" }, 400);
     }
@@ -124,11 +128,45 @@ Deno.serve(async (req: Request) => {
       }
     }
 
+    // Adresse e-mail lue AVANT la suppression (pour prévenir le membre d'une sanction).
+    const motifTexte = typeof motif === "string" ? motif.trim().slice(0, 300) : "";
+    const { data: cible } = motifTexte
+      ? await svc.from("profiles").select("email, prenom").eq("id", userId).maybeSingle()
+      : { data: null };
+
     // 2. Suppression du compte (cascade sur le profil et ses données).
     const { error } = await svc.auth.admin.deleteUser(userId);
     if (error) return jsonResponse({ error: error.message }, 500);
 
-    return jsonResponse({ success: true });
+    // 3. Information du membre (suppression pour manquement uniquement).
+    let informe = false;
+    const resendKey = Deno.env.get("RESEND_API_KEY");
+    if (motifTexte && cible?.email && resendKey) {
+      const esc = (t: string) => t.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+      try {
+        const r = await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${resendKey}` },
+          body: JSON.stringify({
+            from: "Pass Navigay <bonjour@passnavigay.com>",
+            to: [cible.email],
+            subject: "Ton compte Pass Navigay a été supprimé",
+            html: `<p>Bonjour${cible.prenom ? " " + esc(cible.prenom) : ""},</p>
+<p>Ton compte Pass Navigay a été supprimé par l'équipe, pour le motif suivant : <strong>${esc(motifTexte)}</strong>.</p>
+<p>Conformément à nos <a href="https://passnavigay.com/legal/cgu">conditions d'utilisation</a> (articles 4 et 6),
+cette suppression pour manquement grave intervient sans remboursement de la période d'abonnement en cours ;
+ton abonnement éventuel a été arrêté et aucun nouveau paiement ne sera prélevé.</p>
+<p>Tu peux contester cette décision en écrivant à <a href="mailto:kevin.lion@passnavigay.com">kevin.lion@passnavigay.com</a>.</p>`,
+          }),
+        });
+        informe = r.ok;
+        if (!r.ok) console.error("admin-delete-account: Resend", r.status);
+      } catch (e) {
+        console.error("admin-delete-account: e-mail", e instanceof Error ? e.message : e);
+      }
+    }
+
+    return jsonResponse({ success: true, informe });
   } catch (err) {
     return jsonResponse({ error: err instanceof Error ? err.message : "Erreur" }, 500);
   }
