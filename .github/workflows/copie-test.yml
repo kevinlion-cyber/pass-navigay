@@ -102,9 +102,8 @@ jobs:
           create schema public;
           grant usage on schema public to postgres, anon, authenticated, service_role;
           grant all on schema public to postgres, service_role;
-          alter default privileges in schema public grant all on tables to postgres, anon, authenticated, service_role;
-          alter default privileges in schema public grant all on functions to postgres, anon, authenticated, service_role;
-          alter default privileges in schema public grant all on sequences to postgres, anon, authenticated, service_role;
+          -- Pas de droits par défaut avant la recopie : les droits exacts de la production
+          -- (GRANT/REVOKE) viennent du fichier de structure (correction du 30/11/2026).
           do $$ declare p record; begin
             for p in select policyname from pg_policies where schemaname='storage' and tablename='objects' loop
               execute format('drop policy if exists %I on storage.objects', p.policyname);
@@ -135,6 +134,32 @@ jobs:
                     (select count(*) from storage.buckets) as dossiers"
           echo "Production :"; $PG/psql "$PROD_DB_URL" -c "$q"
           echo "Copie de test :"; $PG/psql "$TEST_DB_URL" -c "$q"
+
+      - name: Comparer les droits (visiteur et membre connecté) production / copie
+        run: |
+          q="select 'F '||p.oid::regprocedure::text||' '||r.rol||' '||has_function_privilege(r.rol, p.oid, 'execute')
+               from pg_proc p join pg_namespace n on n.oid=p.pronamespace, (values ('anon'),('authenticated')) r(rol)
+               where n.nspname='public'
+             union all
+             select 'T '||c.relname||' '||r.rol||' '||pr.p||' '||has_table_privilege(r.rol, c.oid, pr.p)
+               from pg_class c join pg_namespace n on n.oid=c.relnamespace,
+                    (values ('anon'),('authenticated')) r(rol), (values ('select'),('insert'),('update'),('delete')) pr(p)
+               where n.nspname='public' and c.relkind in ('r','v','p')
+             union all
+             select 'C '||c.relname||'.'||a.attname||' '||r.rol||' '||has_column_privilege(r.rol, c.oid, a.attnum, 'select')
+               from pg_class c join pg_namespace n on n.oid=c.relnamespace join pg_attribute a on a.attrelid=c.oid and a.attnum>0 and not a.attisdropped,
+                    (values ('anon'),('authenticated')) r(rol)
+               where n.nspname='public' and c.relkind in ('r','v','p')
+             order by 1"
+          $PG/psql "$PROD_DB_URL" -tA -c "$q" > /tmp/droits_prod.txt
+          $PG/psql "$TEST_DB_URL" -tA -c "$q" > /tmp/droits_test.txt
+          echo "Droits relevés : $(wc -l < /tmp/droits_prod.txt) (production), $(wc -l < /tmp/droits_test.txt) (copie)"
+          if diff /tmp/droits_prod.txt /tmp/droits_test.txt > /tmp/droits_diff.txt; then
+            echo "Droits identiques."
+          else
+            echo "::warning::$(grep -c '^[<>]' /tmp/droits_diff.txt) différence(s) de droits :"; head -40 /tmp/droits_diff.txt
+          fi
+          rm -f /tmp/droits_*.txt
 
       - name: Premier constat (production) — tables publiques sans RLS
         run: |

@@ -68,7 +68,7 @@ def preparer():
                            values (%s, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
                            %s, '', now(), now(), now(), '{}', '{}')""", (uid, f"{nom}{DOMAINE}"))
         base = dict(prenom="Test", nom="Intrusion", phone="0600000000", city="Montpellier", bio="bio privée",
-                    gallery_urls=None)
+                    gallery_urls=[])
         profils = {
             "gratuitA": dict(is_premium=False),
             "gratuitB": dict(is_premium=False),
@@ -99,11 +99,11 @@ def preparer():
         etapes = [
             ("establishments", dict(id=E["e1"], owner_id=U["pro1"], name="Fiche test 1", category="manger",
                                     subcategory="Restaurant", address="1 rue Test", city="Montpellier",
-                                    postal_code="34000", stripe_customer_id="cus_TEST1",
+                                    postal_code="34000", latitude=43.61, longitude=3.87, stripe_customer_id="cus_TEST1",
                                     contact_email="contact1" + DOMAINE)),
             ("establishments", dict(id=E["e2"], owner_id=U["pro2"], name="Fiche test 2", category="manger",
                                     subcategory="Restaurant", address="2 rue Test", city="Montpellier",
-                                    postal_code="34000", stripe_customer_id="cus_TEST2",
+                                    postal_code="34000", latitude=43.61, longitude=3.88, stripe_customer_id="cus_TEST2",
                                     contact_email="contact2" + DOMAINE)),
             ("promotions", dict(id=PROMO, establishment_id=E["e2"], title="Promo test", promo_type="percentage",
                                 value=10, valid_from="2026-01-01", valid_until="2030-01-01", is_active=True,
@@ -235,7 +235,7 @@ def campagne():
          gravite="ÉLEVÉ")
     test("Gratuit : appeler une fonction admin (page Santé)", "user", a, "select public.admin_sante()")
     test("Gratuit : supprimer un avis via la fonction admin", "user", a,
-         "select public.admin_supprimer_avis(%s, 'test')", (str(uuid.uuid4()),))
+         "select public.admin_supprimer_avis(%s::uuid)", (str(uuid.uuid4()),))
 
     # ---------- Membres Premium ----------
     test("Premium : voit l'orientation d'un membre qui l'a rendue visible ET a consenti (attendu)", "user", p1,
