@@ -1,0 +1,34 @@
+# Test d'intrusion (autorisé par Kévin le 30/11/2026) — INVENTAIRE en lecture seule.
+# Liste les NOMS des tables, vues, fonctions, règles RLS et tâches planifiées de la
+# production (aucune donnée de membre, aucune écriture), pour vérifier que les
+# migrations de sécurité du dépôt y sont bien appliquées. Branche test-intrusion uniquement.
+name: Inventaire de la production (lecture seule)
+
+on:
+  push:
+    branches: [test-intrusion]
+    paths: [test-intrusion/inventaire.txt]
+
+permissions:
+  contents: read
+
+jobs:
+  inventaire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PROD_DB_URL: ${{ secrets.PROD_DB_URL }}
+    steps:
+      - name: Sécurité
+        run: case "$PROD_DB_URL" in *fbblzyiotqjmqxexvogs*) ;; *) echo "::error::Cible inattendue"; exit 1;; esac
+      - name: Client PostgreSQL
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client >/dev/null
+      - name: Inventaire (noms seulement)
+        run: |
+          psql "$PROD_DB_URL" -v ON_ERROR_STOP=1 -tA -c "set default_transaction_read_only = on;" \
+            -c "select 'TABLE '||tablename from pg_tables where schemaname='public' order by 1;" \
+            -c "select 'VUE '||viewname from pg_views where schemaname='public' order by 1;" \
+            -c "select 'FONCTION '||p.proname from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' order by 1;" \
+            -c "select 'RLS '||tablename||' :: '||policyname from pg_policies where schemaname in ('public','storage') order by 1;" \
+            -c "select 'CRON '||jobname||' '||schedule from cron.job order by 1;" \
+            -c "select 'COLONNE establishments.'||column_name from information_schema.columns where table_schema='public' and table_name='establishments' order by 1;"
