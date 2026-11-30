@@ -51,9 +51,22 @@ export default function AdminMembers() {
     if (!deleteTarget) return;
     setDeleting(true);
     try {
-      const { error } = await supabase.from('profiles').delete().eq('id', deleteTarget.id);
-      if (error) throw error;
-      toast.error(`Compte de ${deleteTarget.username} supprimé.`);
+      // Suppression COMPLÈTE (30/11/2026) : même fonction que le bouton de la fiche membre
+      // (MemberSidebar). Avant, seule la ligne `profiles` était effacée : le compte de
+      // connexion restait, et la fiche était recréée à la reconnexion suivante.
+      const { data: { session } } = await supabase.auth.getSession();
+      const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/admin-delete-account`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: import.meta.env.VITE_SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${session?.access_token ?? ''}`,
+        },
+        body: JSON.stringify({ userId: deleteTarget.id }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Erreur lors de la suppression');
+      toast.success(`Compte de ${deleteTarget.username} supprimé.`);
       setDeleteTarget(null);
       load();
     } catch (err) {
