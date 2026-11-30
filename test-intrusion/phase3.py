@@ -175,10 +175,11 @@ def test(nom, role, uid, sql, params=(), attendu="vide", gravite="CRITIQUE", aal
     elif attendu == "autorise":
         ok = isinstance(o, list) and len(o) > 0
     elif callable(attendu):
-        ok = not isinstance(o, Exception) and attendu(o)
+        # Une écriture refusée par la base (droit, RLS, déclencheur) compte aussi comme protégée.
+        ok = (isinstance(o, Exception) and not erreur_test) if isinstance(o, Exception) else attendu(o)
     else:
         raise ValueError(attendu)
-    statut = "ERREUR DE TEST" if erreur_test and attendu == "vide" else ("OK" if ok else "ÉCHEC")
+    statut = "ERREUR DE TEST" if erreur_test and attendu != "autorise" else ("OK" if ok else "ÉCHEC")
     results.append((statut, gravite if statut == "ÉCHEC" else "", nom, resume(o)))
 
 
