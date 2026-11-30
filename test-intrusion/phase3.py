@@ -24,7 +24,9 @@ if "rqkxmmzvjnxegyymhrtk" not in URL or "fbblzyiotqjmqxexvogs" in URL:
 DOMAINE = "@test-intrusion.invalid"
 U = {k: str(uuid.uuid4()) for k in
      ["gratuitA", "gratuitB", "prem1", "prem2", "prem3", "pro1", "pro2", "admin"]}
-E = {"e1": str(uuid.uuid4()), "e2": str(uuid.uuid4())}
+E = {"e1": str(uuid.uuid4()), "e2": str(uuid.uuid4()), "e3": str(uuid.uuid4())}
+R = {"r1": str(uuid.uuid4()), "r3": str(uuid.uuid4()), "r2": str(uuid.uuid4())}
+SIG = str(uuid.uuid4())
 PROMO = str(uuid.uuid4())
 
 conn = psycopg.connect(URL, autocommit=False)
@@ -113,6 +115,15 @@ def preparer():
             ("user_reports", dict(reporter_id=U["prem1"], reported_id=U["prem3"], reason="autre", context="profil",
                                   details="SIGNALEMENT_PRIVE")),
             ("favorites", dict(user_id=U["prem2"], establishment_id=E["e1"])),
+            # Fiche Coquin 18+ (catégorie adulte) gérée par pro1, et avis (migration 93).
+            ("establishments", dict(id=E["e3"], owner_id=U["pro1"], name="Fiche test adulte", category="adulte",
+                                    subcategory="Sauna gay", address="3 rue Test", city="Montpellier",
+                                    postal_code="34000", latitude=43.62, longitude=3.86)),
+            ("reviews", dict(id=R["r1"], user_id=U["prem2"], establishment_id=E["e1"], rating=4, comment="AVIS_NORMAL")),
+            ("reviews", dict(id=R["r3"], user_id=U["prem2"], establishment_id=E["e3"], rating=2, comment="AVIS_ADULTE")),
+            ("reviews", dict(id=R["r2"], user_id=U["gratuitA"], establishment_id=E["e2"], rating=5, comment="AVIS_E2")),
+            ("signalements_avis", dict(id=SIG, review_id=R["r3"], establishment_id=E["e3"], reporter_id=U["pro1"],
+                                       auteur_id=U["prem2"], avis_note=2, avis_texte="AVIS_ADULTE", motif="faux_avis")),
         ]
         for table, v in etapes:
             try:
@@ -145,6 +156,12 @@ def nettoyer():
         conn.commit()
     except Exception:  # noqa: BLE001
         conn.rollback()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("delete from public.signalements_avis where avis_texte like 'AVIS\\_%%' or details = 'test'")
+        conn.commit()
+    except Exception:  # noqa: BLE001  (table absente avant la migration 93)
+        conn.rollback()
     with conn.cursor() as cur:
         cur.execute("delete from auth.users where email like %s", (f"%{DOMAINE}",))
     conn.commit()
@@ -159,7 +176,7 @@ def resume(o):
     return str(o)
 
 
-def test(nom, role, uid, sql, params=(), attendu="vide", gravite="CRITIQUE", aal="aal1"):
+def test(nom, role, uid, sql, params=(), attendu="vide", gravite="CRITIQUE", aal="aal1", codes_ok=()):
     with conn.cursor() as cur:
         try:
             jouer(cur, role, uid, aal)
@@ -169,7 +186,7 @@ def test(nom, role, uid, sql, params=(), attendu="vide", gravite="CRITIQUE", aal
             o = e
         finally:
             conn.rollback()
-    erreur_test = isinstance(o, Exception) and getattr(o, "sqlstate", "") not in BLOQUE
+    erreur_test = isinstance(o, Exception) and getattr(o, "sqlstate", "") not in BLOQUE | set(codes_ok)
     if attendu == "vide":
         ok = (isinstance(o, Exception) and not erreur_test) or o == [] or o == 0
     elif attendu == "autorise":
@@ -306,6 +323,59 @@ def campagne():
     test("Pro : lire les colonnes internes de la fiche d'un autre", "user", pro1,
          "select stripe_customer_id, contact_email from public.establishments where id=%s", (E["e2"],),
          gravite="MOYEN")
+
+    # ---------- Avis (migration 93) ----------
+    pro1, pro2, ad = U["pro1"], U["pro2"], U["admin"]
+    test("Avis : un visiteur lit la table reviews (identifiant des auteurs)", "anon", None,
+         "select user_id from public.reviews", gravite="MOYEN")
+    test("Avis : un membre lit les avis des autres dans la table reviews", "user", p1,
+         "select user_id from public.reviews where user_id <> %s", (p1,), gravite="MOYEN")
+    test("Avis : l'auteur relit son propre avis (attendu)", "user", p2,
+         "select id from public.reviews where user_id = %s", (p2,), attendu="autorise", gravite="FAIBLE")
+    test("Avis : la vue publique n'expose aucun identifiant d'auteur", "anon", None,
+         "select user_id from public.avis_publics", codes_ok=("42703",), gravite="MOYEN")
+    test("Avis : un visiteur lit les avis d'une fiche (attendu)", "anon", None,
+         "select id, rating from public.avis_publics where establishment_id=%s", (E["e1"],), attendu="autorise",
+         gravite="FAIBLE")
+    test("Avis Coquin 18+ : pseudo et photo masqués pour un membre connecté", "user", p1,
+         "select anonyme, auteur_pseudo, auteur_avatar from public.avis_publics where id=%s", (R["r3"],),
+         attendu=lambda o: len(o) == 1 and o[0][0] is True and o[0][1] is None and o[0][2] is None, gravite="MOYEN")
+    test("Avis Coquin 18+ : pseudo masqué aussi pour le gérant de la fiche", "user", pro1,
+         "select auteur_pseudo from public.avis_publics where id=%s", (R["r3"],),
+         attendu=lambda o: len(o) == 1 and o[0][0] is None, gravite="MOYEN")
+    test("Avis fiche classique : pseudo visible pour un membre connecté (attendu)", "user", p1,
+         "select auteur_pseudo from public.avis_publics where id=%s", (R["r1"],),
+         attendu=lambda o: len(o) == 1 and o[0][0] is not None, gravite="FAIBLE")
+    test("Avis : profil public d'un membre sans ses avis Coquin 18+", "user", p1,
+         "select establishment_id from public.avis_du_membre(%s, 20)", (p2,),
+         attendu=lambda o: len(o) >= 1 and all(str(r[0]) != E["e3"] for r in o), gravite="MOYEN")
+    test("Avis : un visiteur liste les avis d'un membre", "anon", None,
+         "select * from public.avis_du_membre(%s, 20)", (p2,), gravite="MOYEN")
+    test("Signalement d'avis : un visiteur signale", "anon", None,
+         "select public.signaler_avis(%s, 'faux_avis', null)", (R["r1"],))
+    test("Signalement d'avis : un membre signale l'avis d'une fiche qui n'est pas la sienne", "user", a,
+         "select public.signaler_avis(%s, 'faux_avis', null)", (R["r1"],), gravite="ÉLEVÉ")
+    test("Signalement d'avis : un gérant signale l'avis d'une autre fiche", "user", pro2,
+         "select public.signaler_avis(%s, 'faux_avis', null)", (R["r1"],), gravite="ÉLEVÉ")
+    test("Signalement d'avis : le gérant signale un avis de sa fiche (attendu)", "user", pro1,
+         "select public.signaler_avis(%s, 'haine', 'test')", (R["r1"],), attendu="autorise", gravite="FAIBLE")
+    test("Signalement d'avis : le gérant découvre l'auteur via son signalement", "user", pro1,
+         "select auteur_id, avis_texte from public.signalements_avis", gravite="ÉLEVÉ")
+    test("Signalement d'avis : le gérant suit l'état de son signalement (attendu)", "user", pro1,
+         "select status from public.signalements_avis where id=%s", (SIG,), attendu="autorise", gravite="FAIBLE")
+    test("Signalement d'avis : un autre gérant lit les signalements", "user", pro2,
+         "select id, status from public.signalements_avis", gravite="MOYEN")
+    test("Signalement d'avis : un membre modifie la décision", "user", a,
+         "update public.signalements_avis set status='dismissed' returning id")
+    test("Signalement d'avis : le gérant classe lui-même son signalement", "user", pro1,
+         "update public.signalements_avis set status='dismissed' where id=%s returning id", (SIG,), gravite="MOYEN")
+    test("Signalement d'avis : liste admin appelée par un non-admin", "user", pro1,
+         "select * from public.admin_signalements_avis('open')")
+    test("Signalement d'avis : liste admin sans double authentification", "user", ad,
+         "select * from public.admin_signalements_avis('open')")
+    test("Signalement d'avis : l'admin voit l'auteur réel (attendu)", "user", ad,
+         "select auteur_pseudo, avis_texte from public.admin_signalements_avis('open') where id=%s", (SIG,),
+         attendu=lambda o: len(o) == 1 and o[0][0] is not None and o[0][1] == "AVIS_ADULTE", aal="aal2", gravite="FAIBLE")
 
     # ---------- Admin ----------
     ad = U["admin"]

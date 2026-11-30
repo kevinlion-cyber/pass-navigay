@@ -1,0 +1,36 @@
+# Test d'intrusion — applique sur la COPIE DE TEST les migrations en cours de préparation
+# (test-intrusion/migrations/*.sql), pour les tester avant la production. Branche test-intrusion.
+name: Migration à tester (copie de test)
+
+on:
+  push:
+    branches: [test-intrusion]
+    paths: [test-intrusion/migrations/**]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: copie-test
+  cancel-in-progress: false
+
+jobs:
+  appliquer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TEST_DB_URL: ${{ secrets.TEST_DB_URL }}
+    steps:
+      - name: Sécurité
+        run: |
+          case "$TEST_DB_URL" in *fbblzyiotqjmqxexvogs*) echo "::error::PRODUCTION"; exit 1;; esac
+          case "$TEST_DB_URL" in *rqkxmmzvjnxegyymhrtk*) ;; *) echo "::error::Cible inattendue"; exit 1;; esac
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client >/dev/null
+      - name: Appliquer
+        run: |
+          for f in $(ls test-intrusion/migrations/*.sql | sort); do
+            echo "== $f"; psql "$TEST_DB_URL" -v ON_ERROR_STOP=1 -q -f "$f"
+          done
+          psql "$TEST_DB_URL" -c "select jobname from cron.job;" 
+          psql "$TEST_DB_URL" -q -c "do \$\$ begin perform cron.unschedule(jobid) from cron.job; exception when others then null; end \$\$;"
