@@ -56,14 +56,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [user, fetchProfile]);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session: s } }) => {
-      setSession(s);
-      setUser(s?.user ?? null);
-      if (s?.user) {
-        fetchProfile(s.user);
-      }
-      setLoading(false);
-    });
+    // Démarrage sur téléphone (30/11/2026) : avec une connexion enregistrée depuis
+    // longtemps, getSession() renouvelle d'abord la session auprès de Supabase, ce qui
+    // peut être long sur réseau mobile, voire échouer. `loading` repasse donc toujours à
+    // false, même en cas d'erreur (sinon l'appli restait bloquée). Les pages publiques
+    // n'attendent plus cette vérification (voir AppLayout).
+    supabase.auth.getSession()
+      .then(({ data: { session: s } }) => {
+        setSession(s);
+        setUser(s?.user ?? null);
+        if (s?.user) {
+          fetchProfile(s.user).catch(() => undefined);
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => setLoading(false));
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, s) => {
       setSession(s);

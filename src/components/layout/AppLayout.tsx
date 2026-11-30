@@ -4,6 +4,7 @@ import Header from './Header';
 import BottomNav from './BottomNav';
 import LiensLegaux, { PiedDePageOrdinateur } from './LiensLegaux';
 import { SensitiveConsentPrompt } from '../ui/SensitiveConsent';
+import LoadingSpinner from '../ui/LoadingSpinner';
 
 /**
  * Coquille du site (en-tête + navigation).
@@ -24,8 +25,16 @@ export default function AppLayout({ requireAuth = false }: { requireAuth?: boole
   const { user, loading } = useAuth();
   const location = useLocation();
 
-  if (loading) {
-    return <div className="min-h-screen bg-light-bg dark:bg-dark-bg" />;
+  // Pages publiques : affichées tout de suite, sans attendre la vérification de la
+  // connexion (qui peut prendre longtemps sur téléphone) ; elles se mettent à jour quand
+  // le membre est reconnu. Pages réservées aux membres : on attend, avec un indicateur,
+  // pour ne pas renvoyer un membre connecté vers l'inscription par erreur.
+  if (loading && requireAuth) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-light-bg dark:bg-dark-bg">
+        <LoadingSpinner size={32} />
+      </div>
+    );
   }
 
   if (requireAuth && !user) {
