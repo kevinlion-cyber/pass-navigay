@@ -9,6 +9,7 @@ _Dernière mise à jour : 2026-11-24._
 |---|---------|--------|
 | A1 | Icône + nom de l'app (logo au lieu de « PN ») à l'installation sur mobile (PWA) | ✅ icon.svg régénéré avec le logo embarqué (fond de marque) ; manifest déjà en place |
 | A2 | Logo plus gros dans l'app | ✅ logo header agrandi (h-9 → h-12) |
+| A3 | (30/11/2026) L'appli met très longtemps à s'ouvrir sur téléphone (Android/Chrome), ordinateur OK | ✅ Cause : au démarrage, tout le site attendait `getSession()` (renouvellement de la session enregistrée, lent sur réseau mobile, sans issue en cas d'erreur). Correctif : pages publiques affichées tout de suite, pages membres avec un rond de chargement, `loading` libéré même en cas d'erreur (`AuthContext.tsx`, `AppLayout.tsx`). Testé : typecheck, ESLint, build, téléphone simulé avec session ancienne et serveur injoignable (avant : écran vide après 30 s ; après : annuaire affiché en moins de 2 s). Retour arrière : annuler le commit. |
 
 ## B. Accès & inscription
 | # | Demande | Statut |
