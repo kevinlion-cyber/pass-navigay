@@ -217,7 +217,7 @@ export default function AdminMembers() {
       <ConfirmModal
         open={!!deleteTarget}
         title={`Supprimer le compte de ${deleteTarget?.username} ?`}
-        message="Cette action est irréversible. Toutes les données de ce membre seront définitivement supprimées."
+        message="Cette action est irréversible. Toutes les données de ce membre seront définitivement supprimées, y compris ses établissements. Ses abonnements Stripe en cours (Premium et Pro) sont arrêtés immédiatement, sans remboursement automatique."
         confirmLabel="Supprimer définitivement"
         onCancel={() => setDeleteTarget(null)}
         onConfirm={handleDelete}
