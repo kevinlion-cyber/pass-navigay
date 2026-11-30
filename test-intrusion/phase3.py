@@ -134,9 +134,18 @@ def preparer():
 
 
 def nettoyer():
+    # Fiches de galerie fictives : Supabase interdit l'effacement direct sauf réglage explicite.
+    # En cas de refus, on les laisse (copie de test, sans fichier réel derrière).
+    try:
+        with conn.cursor() as cur:
+            cur.execute("select set_config('storage.allow_delete_query', 'true', true)")
+            cur.execute("delete from storage.objects where bucket_id='galeries' and "
+                        "split_part(name,'/',1) in (select id::text from auth.users where email like %s)",
+                        (f"%{DOMAINE}",))
+        conn.commit()
+    except Exception:  # noqa: BLE001
+        conn.rollback()
     with conn.cursor() as cur:
-        cur.execute("delete from storage.objects where bucket_id='galeries' and owner_id is not null and "
-                    "split_part(name,'/',1) in (select id::text from auth.users where email like %s)", (f"%{DOMAINE}",))
         cur.execute("delete from auth.users where email like %s", (f"%{DOMAINE}",))
     conn.commit()
 
