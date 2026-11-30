@@ -627,9 +627,15 @@ Rapport d'audit complet : document « Audit initial PassNavigay » (Claude Docs)
   `reviews` (lisible seulement par l'auteur et les admins). Profil public : `avis_du_membre()` (sans les fiches `adulte`).
   Le gérant signale un avis (`signaler_avis`, Espace pro → Avis) ; l'admin tranche dans Admin → Signalements → Avis
   signalés (`admin_signalements_avis`). Alerte e-mail : `report-alert` avec `{ avisReportId }`. Textes : `src/lib/avis.ts`.
+* **Information des membres** (migration 94, 30/11/2026, refonte des CGU) : rappel e-mail avant renouvellement d'un
+  Premium annuel (art. L215-1), entre 1 et 3 mois avant l'échéance : fonction autonome `rappel-renouvellement`
+  (**JWT désactivé**, secret Vault `pn_rappel_renouvellement`, tâche `pn-rappel-renouvellement` 8 h 20 UTC), trace
+  `rappels_renouvellement` (5 ans). Avis supprimé par un admin : l'auteur est prévenu avec le motif
+  (`notifier-avis-supprime`, JWT activé, admin aal2 ; `avis_supprimes.auteur_informe_le`). Suppression d'un compte
+  pour manquement : `admin-delete-account` avec `motif` prévient le membre (sans motif : pas d'e-mail).
 * **Recherche** : `src/lib/recherche.ts` (`motifRecherche`) pour tout filtre `or(...)` construit avec un texte tapé.
 
-Tâches planifiées (pg_cron) : `pn-expire-offres` (3 h 15 UTC), `pn-purge-rgpd` (3 h 45 UTC), `pn-purge-avis-supprimes` (3 h 50 UTC), `pn-purge-acceptations` (3 h 55 UTC), `pn-purge-conservation` (3 h 58 UTC), `pn-hubspot` (toutes les 10 min, si besoin).
+Tâches planifiées (pg_cron) : `pn-expire-offres` (3 h 15 UTC), `pn-purge-rgpd` (3 h 45 UTC), `pn-purge-avis-supprimes` (3 h 50 UTC), `pn-purge-acceptations` (3 h 55 UTC), `pn-purge-conservation` (3 h 58 UTC), `pn-hubspot` (toutes les 10 min, si besoin), `pn-purge-signalements-avis` (3 h 52 UTC), `pn-rappel-renouvellement` (8 h 20 UTC), `pn-purge-rappels-renouvellement` (le 1er du mois, 4 h 40 UTC).
 
 Restent à traiter : relecture juridique de la politique de confidentialité et des conditions de vente,
 analyse d'impact (AIPD) et registre des traitements, médiateur de la consommation,

@@ -17,7 +17,8 @@ Netlify (site), Stripe (paiements), Resend (e-mails), HubSpot (fichier clients p
 | Questionnaire de satisfaction (`survey_responses`) | Améliorer le service | Intérêt légitime | **2 ans** | Réponse | `purge_old_data` |
 | Signalements traités | Modération, sécurité | Intérêt légitime | **1 an** après traitement | Traitement | `purge_old_data` |
 | Avis signalés par les gérants (`signalements_avis` : motif, précisions, copie de l'avis, auteur) | Modération des avis | Intérêt légitime | Tant qu'il est à traiter, puis **1 an** après traitement | Traitement | `pn-purge-signalements-avis` (migration 93) |
-| Copies des avis supprimés par un admin | Justifier la modération | Intérêt légitime | **1 an** | Suppression | `pn-purge-avis-supprimes` (migration 80) |
+| Traces des rappels de renouvellement annuel (`rappels_renouvellement` : membre, échéance, date d'envoi, montant) | Prouver l'information avant renouvellement (art. L215-1) | Obligation légale / défense en justice | **5 ans** | Envoi | `pn-purge-rappels-renouvellement` (migration 94) |
+| Copies des avis supprimés par un admin (avec motif et date d'information de l'auteur, migration 94) | Justifier la modération | Intérêt légitime | **1 an** | Suppression | `pn-purge-avis-supprimes` (migration 80) |
 | Messages du formulaire de contact | Répondre | Intérêt légitime | **12 mois** | Envoi | Migration 75 |
 | Preuve d'accord avant paiement (case cochée, texte, version) | Prouver le contrat | Obligation légale / défense en justice | **5 ans** | Accord | `pn-purge-acceptations` (migration 87) |
 | Renonciations (rétractation Premium) | Prouver la demande et le remboursement | Obligation légale | **5 ans** | Demande | Migration 76 |
