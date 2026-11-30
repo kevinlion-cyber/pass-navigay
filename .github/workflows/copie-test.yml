@@ -1,11 +1,19 @@
 # Test d'intrusion (autorisé par Kévin le 30/11/2026) — installation de la COPIE DE TEST.
 # Branche « test-intrusion » uniquement : ce fichier n'existe pas sur main.
 #
-# Installe toutes les migrations du dépôt dans le projet Supabase de TEST
-# (passnavigay-test, réf. rqkxmmzvjnxegyymhrtk). Ne touche JAMAIS à la production :
-#  - le secret TEST_DB_URL doit contenir la référence du projet de test, sinon arrêt ;
-#  - toute adresse de la production trouvée dans les migrations est remplacée par celle
-#    du projet de test, et les tâches planifiées qui appellent des fonctions sont retirées.
+# Méthode choisie par Kévin (30/11/2026) : recopier la STRUCTURE de la vraie base
+# (tables, règles d'accès RLS, fonctions, droits), SANS AUCUNE DONNÉE de membre, dans le
+# projet Supabase de TEST. Les migrations du dépôt ne suffisent pas (des éléments ont été
+# ajoutés à la main en production, ex. establishments.slug).
+#
+# Sur la PRODUCTION, ce programme ne fait QUE LIRE la structure :
+#   - pg_dump --schema-only (jamais de données) ;
+#   - lecture du catalogue (règles du stockage, déclencheurs sur auth.users, Realtime,
+#     réglages des dossiers de fichiers) pour les reproduire.
+# Aucune écriture n'est envoyée à la production. Le fichier de structure reste dans la
+# machine GitHub le temps du travail : il n'est ni publié ni conservé.
+#
+# Secrets : TEST_DB_URL (copie de test) et PROD_DB_URL (TEMPORAIRE, à supprimer ensuite).
 # Se relance en modifiant test-intrusion/declencheur.txt.
 name: Copie de test (test d'intrusion)
 
@@ -25,55 +33,113 @@ concurrency:
 
 jobs:
   installer:
-    name: Installer la base de test
+    name: Recopier la structure dans la base de test
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
       TEST_DB_URL: ${{ secrets.TEST_DB_URL }}
+      PROD_DB_URL: ${{ secrets.PROD_DB_URL }}
       REF_TEST: rqkxmmzvjnxegyymhrtk
       REF_PROD: fbblzyiotqjmqxexvogs
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Sécurité — vérifier qu'on vise bien la copie de test
+      - name: Sécurité — vérifier les deux cibles
         run: |
-          if [ -z "$TEST_DB_URL" ]; then echo "::error::Secret TEST_DB_URL absent : rien n'est fait."; exit 1; fi
-          case "$TEST_DB_URL" in *"$REF_PROD"*) echo "::error::Adresse de PRODUCTION détectée : arrêt."; exit 1;; esac
-          case "$TEST_DB_URL" in *"$REF_TEST"*) echo "Cible : projet de test ($REF_TEST).";; *) echo "::error::Ce n'est pas le projet de test : arrêt."; exit 1;; esac
+          [ -n "$TEST_DB_URL" ] || { echo "::error::Secret TEST_DB_URL absent."; exit 1; }
+          [ -n "$PROD_DB_URL" ] || { echo "::error::Secret PROD_DB_URL absent."; exit 1; }
+          case "$TEST_DB_URL" in *"$REF_PROD"*) echo "::error::TEST_DB_URL vise la PRODUCTION : arrêt."; exit 1;; esac
+          case "$TEST_DB_URL" in *"$REF_TEST"*) ;; *) echo "::error::TEST_DB_URL ne vise pas le projet de test : arrêt."; exit 1;; esac
+          case "$PROD_DB_URL" in *"$REF_PROD"*) ;; *) echo "::error::PROD_DB_URL ne vise pas la production attendue : arrêt."; exit 1;; esac
+          echo "Lecture : production ($REF_PROD). Écriture : test ($REF_TEST) uniquement."
 
-      - name: Outils PostgreSQL
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client >/dev/null
-
-      - name: Base déjà installée ?
-        id: etat
+      - name: Outils PostgreSQL 17 (dépôt officiel PostgreSQL)
         run: |
-          deja=$(psql "$TEST_DB_URL" -tAc "select to_regclass('public.profiles') is not null")
-          echo "deja=$deja" >> "$GITHUB_OUTPUT"
-          echo "Déjà installée : $deja"
+          sudo apt-get install -y -qq curl ca-certificates >/dev/null
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-17 >/dev/null
+          echo "PG=/usr/lib/postgresql/17/bin" >> "$GITHUB_ENV"
 
-      - name: Appliquer les migrations (dans l'ordre, arrêt à la première erreur)
-        if: steps.etat.outputs.deja != 't'
+      - name: Versions des deux bases
         run: |
-          mkdir -p /tmp/mig
-          n=0
-          for f in $(ls supabase/migrations/*.sql | sort); do
-            n=$((n+1))
-            sed "s/$REF_PROD/$REF_TEST/g" "$f" > /tmp/mig/courant.sql
-            echo "::group::[$n] $(basename "$f")"
-            if ! psql "$TEST_DB_URL" -v ON_ERROR_STOP=1 -q -f /tmp/mig/courant.sql; then
-              echo "::endgroup::"
-              echo "::error::Échec sur la migration $(basename "$f") (n° $n)."
-              exit 1
-            fi
-            echo "::endgroup::"
+          echo "Production : $($PG/psql "$PROD_DB_URL" -tAc 'show server_version')"
+          echo "Test       : $($PG/psql "$TEST_DB_URL" -tAc 'show server_version')"
+
+      - name: Lire la structure de la production (sans données)
+        run: |
+          mkdir -p /tmp/s && cd /tmp/s
+          # 1. Schéma public : tables, vues, fonctions, déclencheurs, règles RLS, droits.
+          $PG/pg_dump "$PROD_DB_URL" --schema-only --schema=public --no-owner --no-subscriptions --no-publications -f public.sql
+          # 2. Règles d'accès du stockage de fichiers.
+          $PG/psql "$PROD_DB_URL" -tA -v ON_ERROR_STOP=1 -c "
+            select format('create policy %I on storage.objects as %s for %s to %s%s%s;',
+                   policyname, permissive, cmd, array_to_string(roles, ', '),
+                   case when qual is not null then ' using ('||qual||')' else '' end,
+                   case when with_check is not null then ' with check ('||with_check||')' else '' end)
+            from pg_policies where schemaname='storage' and tablename='objects';" > storage_policies.sql
+          # 3. Réglages des dossiers de fichiers (nom, public/privé, taille, types) : pas de fichiers.
+          $PG/psql "$PROD_DB_URL" -tA -v ON_ERROR_STOP=1 -c "
+            select format('insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types) values (%L, %L, %L, %s, %L) on conflict (id) do update set public=excluded.public, file_size_limit=excluded.file_size_limit, allowed_mime_types=excluded.allowed_mime_types;',
+                   id, name, public, coalesce(file_size_limit::text,'null'), allowed_mime_types)
+            from storage.buckets;" > buckets.sql
+          # 4. Déclencheurs posés sur les comptes de connexion (auth.users).
+          $PG/psql "$PROD_DB_URL" -tA -v ON_ERROR_STOP=1 -c "
+            select pg_get_triggerdef(t.oid)||';' from pg_trigger t
+            where t.tgrelid='auth.users'::regclass and not t.tgisinternal;" > auth_triggers.sql
+          # 5. Tables diffusées en temps réel (Realtime).
+          $PG/psql "$PROD_DB_URL" -tA -v ON_ERROR_STOP=1 -c "
+            select format('alter publication supabase_realtime add table %I.%I;', schemaname, tablename)
+            from pg_publication_tables where pubname='supabase_realtime';" > realtime.sql
+          # Adresses de la production éventuellement écrites dans des fonctions → projet de test.
+          sed -i "s/$REF_PROD/$REF_TEST/g" *.sql
+          wc -l *.sql | sed 's#/tmp/s/##'
+
+      - name: Vider la base de test (installation précédente incomplète)
+        run: |
+          $PG/psql "$TEST_DB_URL" -v ON_ERROR_STOP=1 -q <<'SQL'
+          do $$ begin perform cron.unschedule(jobid) from cron.job; exception when others then null; end $$;
+          drop schema if exists public cascade;
+          create schema public;
+          grant usage on schema public to postgres, anon, authenticated, service_role;
+          grant all on schema public to postgres, service_role;
+          alter default privileges in schema public grant all on tables to postgres, anon, authenticated, service_role;
+          alter default privileges in schema public grant all on functions to postgres, anon, authenticated, service_role;
+          alter default privileges in schema public grant all on sequences to postgres, anon, authenticated, service_role;
+          do $$ declare p record; begin
+            for p in select policyname from pg_policies where schemaname='storage' and tablename='objects' loop
+              execute format('drop policy if exists %I on storage.objects', p.policyname);
+            end loop;
+          end $$;
+          SQL
+
+      - name: Recopier la structure dans la base de test
+        run: |
+          cd /tmp/s
+          for f in public.sql auth_triggers.sql buckets.sql storage_policies.sql realtime.sql; do
+            $PG/psql "$TEST_DB_URL" -q -v ON_ERROR_STOP=0 -f "$f" 2> "$f.err" >/dev/null || true
+            n=$(grep -c "ERROR" "$f.err" || true)
+            echo "$f : $n erreur(s)"
+            [ "$n" = "0" ] || grep "ERROR" "$f.err" | head -15
           done
-          echo "$n migrations appliquées."
 
-      - name: Retirer les tâches planifiées qui appellent des fonctions
-        run: |
-          psql "$TEST_DB_URL" -v ON_ERROR_STOP=1 -c "select cron.unschedule(jobname) from cron.job where command ilike '%http_post%' or command ilike '%functions/v1%';" || true
-          psql "$TEST_DB_URL" -c "select jobname, schedule from cron.job order by jobname;" || true
+      - name: Aucune tâche planifiée dans la copie
+        run: $PG/psql "$TEST_DB_URL" -q -c "do \$\$ begin perform cron.unschedule(jobid) from cron.job; exception when others then null; end \$\$;" || true
 
-      - name: Premier constat — tables du schéma public sans RLS
+      - name: Comparer production et copie (nombres seulement)
         run: |
-          psql "$TEST_DB_URL" -c "select c.relname as table_sans_rls from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r' and not c.relrowsecurity order by 1;"
+          q="select (select count(*) from pg_tables where schemaname='public') as tables,
+                    (select count(*) from pg_views where schemaname='public') as vues,
+                    (select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public') as fonctions,
+                    (select count(*) from pg_policies where schemaname='public') as regles_rls,
+                    (select count(*) from pg_policies where schemaname='storage') as regles_stockage,
+                    (select count(*) from storage.buckets) as dossiers"
+          echo "Production :"; $PG/psql "$PROD_DB_URL" -c "$q"
+          echo "Copie de test :"; $PG/psql "$TEST_DB_URL" -c "$q"
+
+      - name: Premier constat (production) — tables publiques sans RLS
+        run: |
+          $PG/psql "$PROD_DB_URL" -c "select c.relname as table_sans_rls from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind in ('r','p') and not c.relrowsecurity order by 1;"
+
+      - name: Effacer les fichiers de travail
+        if: always()
+        run: rm -rf /tmp/s
