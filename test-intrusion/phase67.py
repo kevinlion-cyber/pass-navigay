@@ -43,12 +43,14 @@ def semer_contenus(tok):
     h.sql("update public.establishments set is_pro=true, pro_expires_at=now()+interval '30 days' where id=%s", (e1,))
     h.sql("select set_config('request.jwt.claims', '', false)")
     s, t = rest("PATCH", f"establishments?id=eq.{e1}", tok["pro1"],
-                {"name": "Fiche piégée " + P, "description": "Description " + P, "website": JS_URL})
+                {"name": "Fiche piégée " + P, "description": "Description " + P, "website": JS_URL},
+                {"Prefer": "return=minimal"})
     results.append(("RELEVÉ", "", "Phase 6 · le gérant enregistre nom, description et site piégés", f"{s} {t}"))
-    s, t = rest("PATCH", f"establishments?id=eq.{e1}", tok["pro1"], {"website": JS_URL})
+    s, t = rest("PATCH", f"establishments?id=eq.{e1}", tok["pro1"], {"website": JS_URL}, {"Prefer": "return=minimal"})
     site_ok = h.sql("select website from public.establishments where id=%s", (e1,))[0][0]
     noter("Phase 6 · un site web « javascript: » est refusé à l'enregistrement",
-          not (site_ok or "").lower().startswith("javascript:"), f"{s} ; enregistré={site_ok!r}", "MOYEN")
+          not (site_ok or "").lower().startswith("javascript:"), f"{s} ; enregistré={site_ok!r}", "MOYEN",
+          erreur=s >= 400 and not site_ok)
     s, t = rest("POST", "reviews", tok["gratuitA"],
                 {"establishment_id": e1, "user_id": h.U["gratuitA"], "rating": 4, "comment": "Avis " + P})
     results.append(("RELEVÉ", "", "Phase 6 · avis piégé déposé par un membre", f"{s} {t}"))
