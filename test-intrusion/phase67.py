@@ -39,7 +39,9 @@ def rest(methode, chemin, jeton, corps=None, entetes=None):
 # ---------------------------------------------------------------- phase 6 : contenus piégés
 def semer_contenus(tok):
     e1 = h.E["e1"]
+    h.sql("select set_config('request.jwt.claims', %s, false)", (json.dumps({"role": "service_role"}),))
     h.sql("update public.establishments set is_pro=true, pro_expires_at=now()+interval '30 days' where id=%s", (e1,))
+    h.sql("select set_config('request.jwt.claims', '', false)")
     s, t = rest("PATCH", f"establishments?id=eq.{e1}", tok["pro1"],
                 {"name": "Fiche piégée " + P, "description": "Description " + P, "website": JS_URL})
     results.append(("RELEVÉ", "", "Phase 6 · le gérant enregistre nom, description et site piégés", f"{s} {t}"))
