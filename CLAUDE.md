@@ -638,6 +638,10 @@ Rapport d'audit complet : document « Audit initial PassNavigay » (Claude Docs)
 Tâches planifiées (pg_cron) : `pn-expire-offres` (3 h 15 UTC), `pn-purge-rgpd` (3 h 45 UTC), `pn-purge-avis-supprimes` (3 h 50 UTC), `pn-purge-acceptations` (3 h 55 UTC), `pn-purge-conservation` (3 h 58 UTC), `pn-hubspot` (toutes les 10 min, si besoin), `pn-purge-signalements-avis` (3 h 52 UTC), `pn-rappel-renouvellement` (8 h 20 UTC), `pn-purge-rappels-renouvellement` (le 1er du mois, 4 h 40 UTC).
 
 Restent à traiter : relecture juridique de la politique de confidentialité et des conditions de vente,
-analyse d'impact (AIPD) et registre des traitements, médiateur de la consommation,
-tests automatiques des parcours clés. (Double authentification des admins : en place, `is_admin()` exige aal2.)
+analyse d'impact (AIPD) et registre des traitements,
+tests automatiques des parcours clés.
+
+Médiateur de la consommation : **CM2C** (49 rue de Ponthieu, 75008 Paris, https://www.cm2c.net/declarer-un-litige.php,
+litiges@cm2c.net), adhésion d'IDKL le 01/12/2026 pour 3 ans (couvre toutes les activités d'IDKL). Mention à reprendre
+dans les CGU (article 11), les mentions légales et les conditions de vente aux particuliers. (Double authentification des admins : en place, `is_admin()` exige aal2.)
 
