@@ -59,12 +59,12 @@ jobs:
           WHSEC="whsec_$(openssl rand -hex 24)"
           echo "::add-mask::$WHSEC"
           echo "WEBHOOK_SECRET=$WHSEC" >> "$GITHUB_ENV"
-          supabase secrets set --project-ref "$REF_TEST" \
+          supabase secrets set --yes --project-ref "$REF_TEST" \
             STRIPE_SECRET_KEY="$STRIPE_TEST_SECRET_KEY" STRIPE_WEBHOOK_SECRET="$WHSEC" \
             APP_URL="https://passnavigay.com" > /dev/null
           for f in $(ls supabase/functions | grep -v '^_'); do
             echo "Déploiement de $f"
-            supabase functions deploy "$f" --project-ref "$REF_TEST" --no-verify-jwt || echo "ÉCHEC déploiement $f"
+            supabase functions deploy "$f" --project-ref "$REF_TEST" --no-verify-jwt --yes || echo "ÉCHEC déploiement $f"
           done
       - name: Lancer les tests des phases 4 et 5
         env:
