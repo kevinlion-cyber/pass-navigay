@@ -1,0 +1,72 @@
+# Test d'intrusion (autorisé par Kévin le 30/11/2026) — phases 4 et 5 : paiements et fonctions serveur.
+# UNIQUEMENT sur la copie de test (passnavigay-test) et Stripe en MODE TEST. Les fonctions de la
+# branche main sont déployées sur la copie (adresse du vrai site et prix réels remplacés par ceux
+# de test), puis testées. Résultat : onglet « Summary ». Branche test-intrusion uniquement.
+name: Phases 4 et 5 - paiements et fonctions (copie de test)
+
+on:
+  push:
+    branches: [test-intrusion]
+    paths: [test-intrusion/phase45.txt, test-intrusion/phase45.py, .github/workflows/phase45.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: copie-test
+  cancel-in-progress: false
+
+jobs:
+  phase45:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      REF_TEST: rqkxmmzvjnxegyymhrtk
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_TEST_ACCESS_TOKEN }}
+      STRIPE_TEST_SECRET_KEY: ${{ secrets.STRIPE_TEST_SECRET_KEY }}
+      TEST_DB_URL: ${{ secrets.TEST_DB_URL }}
+      TEST_SUPABASE_ANON_KEY: ${{ secrets.TEST_SUPABASE_ANON_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: app
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q "psycopg[binary]==3.2.3" pyotp==2.9.0 requests==2.32.3
+      - name: Garde-fous (clé Stripe de test, copie de test)
+        run: |
+          case "$STRIPE_TEST_SECRET_KEY" in sk_test_*) ;; *) echo "Clé Stripe non test : arrêt"; exit 1;; esac
+          echo "$TEST_DB_URL" | grep -q "$REF_TEST" || { echo "Base inattendue : arrêt"; exit 1; }
+      - name: Prix Stripe de test
+        id: prix
+        run: python -I test-intrusion/prix_test.py >> "$GITHUB_OUTPUT"
+      - name: Adapter les fonctions à la copie de test
+        working-directory: app/supabase/functions
+        run: |
+          grep -rl "fbblzyiotqjmqxexvogs" . | xargs -r sed -i "s/fbblzyiotqjmqxexvogs/$REF_TEST/g"
+          grep -rl "price_1Th1iL18e2LOhPJqAlgcaEJ9" . | xargs -r sed -i "s/price_1Th1iL18e2LOhPJqAlgcaEJ9/${{ steps.prix.outputs.premium_annuel }}/g"
+          grep -rl "price_1Th1ix18e2LOhPJqyeE1nmX1" . | xargs -r sed -i "s/price_1Th1ix18e2LOhPJqyeE1nmX1/${{ steps.prix.outputs.pro_annuel }}/g"
+          ! grep -rn "price_1Th1\|fbblzyiotqjmqxexvogs" . || { echo "Référence au vrai site restante : arrêt"; exit 1; }
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Secrets et déploiement des fonctions sur la copie de test
+        working-directory: app
+        run: |
+          WHSEC="whsec_$(openssl rand -hex 24)"
+          echo "::add-mask::$WHSEC"
+          echo "WEBHOOK_SECRET=$WHSEC" >> "$GITHUB_ENV"
+          supabase secrets set --project-ref "$REF_TEST" \
+            STRIPE_SECRET_KEY="$STRIPE_TEST_SECRET_KEY" STRIPE_WEBHOOK_SECRET="$WHSEC" \
+            APP_URL="https://passnavigay.com" > /dev/null
+          for f in $(ls supabase/functions | grep -v '^_'); do
+            echo "Déploiement de $f"
+            supabase functions deploy "$f" --project-ref "$REF_TEST" --no-verify-jwt || echo "ÉCHEC déploiement $f"
+          done
+      - name: Lancer les tests des phases 4 et 5
+        env:
+          PRIX_PREMIUM_MENSUEL: ${{ steps.prix.outputs.premium_mensuel }}
+        run: python -I test-intrusion/phase45.py
