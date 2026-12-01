@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { MapPin, Phone, Globe, Heart, Share2, Calendar, Tag, CreditCard as Edit, ChevronLeft, X, Clock, Map,
+import { MapPin, Phone, Globe, Heart, Share2, Calendar, Tag, CreditCard as Edit, ChevronLeft, ChevronRight, X, Clock, Map,
   Sun, Coffee, Leaf, Beer, Wine, Music, Baby, Users, Dog, CalendarCheck, Truck, ShoppingBag, Utensils, Accessibility, Car, Wallet, Martini, Check, BadgeCheck, type LucideIcon } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { supabase } from '../lib/supabase';
@@ -83,7 +83,25 @@ export default function EstablishmentDetail() {
   const [reviews, setReviews] = useState<AvisPublic[]>([]);
   const [isFavorite, setIsFavorite] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
+  // Galerie en plein écran : on garde la POSITION de la photo ouverte (et plus seulement
+  // son adresse) pour pouvoir passer à la suivante ou à la précédente sans fermer :
+  // flèches à l'écran, touches ← → du clavier, glissement du doigt sur téléphone.
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const debutGlisse = useRef<number | null>(null);
+  const nbPhotos = photos.length;
+  const photoSuivante = useCallback((sens: 1 | -1) => {
+    setLightboxIndex((i) => (i === null || nbPhotos === 0 ? i : (i + sens + nbPhotos) % nbPhotos));
+  }, [nbPhotos]);
+  useEffect(() => {
+    if (lightboxIndex === null) return;
+    const touche = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowRight') photoSuivante(1);
+      else if (e.key === 'ArrowLeft') photoSuivante(-1);
+      else if (e.key === 'Escape') setLightboxIndex(null);
+    };
+    window.addEventListener('keydown', touche);
+    return () => window.removeEventListener('keydown', touche);
+  }, [lightboxIndex, photoSuivante]);
   const [authGateOpen, setAuthGateOpen] = useState(false);
   const [authGateMessage, setAuthGateMessage] = useState('');
 
@@ -279,12 +297,49 @@ export default function EstablishmentDetail() {
     <div className="max-w-3xl mx-auto pb-8">
       <AuthGateModal open={authGateOpen} onClose={() => setAuthGateOpen(false)} message={authGateMessage} />
 
-      {lightboxUrl && (
-        <div className="fixed inset-0 z-[100] bg-black/90 flex items-center justify-center p-4" onClick={() => setLightboxUrl(null)}>
-          <button onClick={() => setLightboxUrl(null)} aria-label="Fermer" className="absolute top-4 right-4 text-white">
+      {lightboxIndex !== null && photos[lightboxIndex] && (
+        <div
+          className="fixed inset-0 z-[100] bg-black/90 flex items-center justify-center p-4"
+          onClick={() => setLightboxIndex(null)}
+          onTouchStart={(e) => { debutGlisse.current = e.touches[0].clientX; }}
+          onTouchEnd={(e) => {
+            if (debutGlisse.current === null) return;
+            const ecart = e.changedTouches[0].clientX - debutGlisse.current;
+            debutGlisse.current = null;
+            if (Math.abs(ecart) > 50) photoSuivante(ecart < 0 ? 1 : -1);
+          }}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Galerie photo"
+        >
+          <button onClick={() => setLightboxIndex(null)} aria-label="Fermer" className="absolute top-4 right-4 z-10 p-2 text-white">
             <X size={28} />
           </button>
-          <img src={lightboxUrl} alt="" className="max-w-full max-h-full object-contain" />
+          {photos.length > 1 && (
+            <>
+              <button
+                onClick={(e) => { e.stopPropagation(); photoSuivante(-1); }}
+                aria-label="Photo précédente"
+                className="absolute left-2 md:left-6 top-1/2 -translate-y-1/2 z-10 w-11 h-11 rounded-full bg-black/50 hover:bg-black/70 text-white flex items-center justify-center"
+              >
+                <ChevronLeft size={26} />
+              </button>
+              <button
+                onClick={(e) => { e.stopPropagation(); photoSuivante(1); }}
+                aria-label="Photo suivante"
+                className="absolute right-2 md:right-6 top-1/2 -translate-y-1/2 z-10 w-11 h-11 rounded-full bg-black/50 hover:bg-black/70 text-white flex items-center justify-center"
+              >
+                <ChevronRight size={26} />
+              </button>
+            </>
+          )}
+          <figure className="flex flex-col items-center max-w-full max-h-full" onClick={(e) => e.stopPropagation()}>
+            <img src={photos[lightboxIndex].url} alt={photos[lightboxIndex].caption || ''} className="max-w-full max-h-[85vh] object-contain" />
+            <figcaption className="mt-3 text-sm text-white/80 text-center">
+              {photos[lightboxIndex].caption ? `${photos[lightboxIndex].caption} · ` : ''}
+              {lightboxIndex + 1} / {photos.length}
+            </figcaption>
+          </figure>
         </div>
       )}
 
@@ -348,7 +403,7 @@ export default function EstablishmentDetail() {
               )}
             </div>
             <div className="min-w-0 pb-0.5">
-              {establishment.is_pro && <span className="badge-pro mb-1 inline-block">PARTENAIRE OFFICIEL</span>}
+              {establishment.is_pro && <span className="badge mb-1 inline-block bg-primary text-white">PARTENAIRE OFFICIEL</span>}
               <h1 className="text-2xl md:text-3xl font-bold text-white leading-tight" style={{ textShadow: '0 2px 14px rgba(0,0,0,0.55)' }}>{establishment.name}</h1>
               <p className="text-sm text-white/85 mt-0.5">
                 {categoryLabel} &middot; {establishment.subcategory}
@@ -419,7 +474,7 @@ export default function EstablishmentDetail() {
             className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-primary bg-primary/10 rounded-lg hover:bg-primary/20 transition-colors"
           >
             <Map size={14} />
-            Itineraire
+            Itinéraire
           </button>
         </div>
 
@@ -471,12 +526,12 @@ export default function EstablishmentDetail() {
           <div>
             <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-3">Galerie</h2>
             <div className="grid grid-cols-3 gap-2">
-              {photos.map((photo) => (
+              {photos.map((photo, i) => (
                 <img loading="lazy" decoding="async"
                   key={photo.id}
                   src={photo.url}
                   alt={photo.caption}
-                  onClick={() => setLightboxUrl(photo.url)}
+                  onClick={() => setLightboxIndex(i)}
                   className="w-full h-24 md:h-32 object-cover rounded-input cursor-pointer hover:opacity-80 transition-opacity"
                 />
               ))}
