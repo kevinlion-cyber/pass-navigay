@@ -57,12 +57,15 @@ jobs:
       - name: Secrets et déploiement des fonctions sur la copie de test
         working-directory: app
         run: |
+          npx -y web-push@3.6.7 generate-vapid-keys --json > /tmp/vapid.json
           WHSEC="whsec_$(openssl rand -hex 24)"
           echo "::add-mask::$WHSEC"
           echo "WEBHOOK_SECRET=$WHSEC" >> "$GITHUB_ENV"
           supabase secrets set --yes --project-ref "$REF_TEST" \
             STRIPE_SECRET_KEY="$STRIPE_TEST_SECRET_KEY" STRIPE_WEBHOOK_SECRET="$WHSEC" \
-            APP_URL="https://passnavigay.com" > /dev/null || echo "MANQUE : écriture des secrets"
+            APP_URL="https://passnavigay.com" \
+            GOOGLE_PLACES_API_KEY="cle-factice-test" RESEND_API_KEY="re_factice_test" \
+            VAPID_PUBLIC_KEY="$(jq -r .publicKey /tmp/vapid.json)" VAPID_PRIVATE_KEY="$(jq -r .privateKey /tmp/vapid.json)" > /dev/null || echo "MANQUE : écriture des secrets"
           supabase functions list --project-ref "$REF_TEST" > /dev/null || echo "MANQUE : lecture des fonctions"
           for f in $( [ "$DIAGNOSTIC" = 1 ] && echo track || ls supabase/functions | grep -v '^_'); do
             echo "Déploiement de $f"
