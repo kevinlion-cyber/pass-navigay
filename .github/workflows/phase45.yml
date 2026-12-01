@@ -7,7 +7,7 @@ name: Phases 4 et 5 - paiements et fonctions (copie de test)
 on:
   push:
     branches: [test-intrusion]
-    paths: [test-intrusion/phase45.txt, test-intrusion/phase45.py, .github/workflows/phase45.yml]
+    paths: [test-intrusion/phase45.txt]
 
 permissions:
   contents: read
@@ -26,7 +26,7 @@ jobs:
       STRIPE_TEST_SECRET_KEY: ${{ secrets.STRIPE_TEST_SECRET_KEY }}
       TEST_DB_URL: ${{ secrets.TEST_DB_URL }}
       TEST_SUPABASE_ANON_KEY: ${{ secrets.TEST_SUPABASE_ANON_KEY }}
-      DIAGNOSTIC: "1"
+      DIAGNOSTIC: "0"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
