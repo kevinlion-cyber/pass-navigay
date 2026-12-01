@@ -80,7 +80,7 @@ def preparer():
             (uid, uid, json.dumps({"sub": uid, "email": email, "email_verified": True})))
         inserer("profiles", dict(id=uid, username=f"ti_{nom}_{uid[:6]}", email=email, prenom="Test", nom="Intrusion",
                                  gallery_urls=[], is_admin=(nom == "admin"),
-                                 account_type="pro" if nom.startswith("pro") else None))
+                                 **({"account_type": "pro"} if nom.startswith("pro") else {})))
     for cle, pro in (("e1", "pro1"), ("e2", "pro2")):
         inserer("establishments", dict(id=E[cle], owner_id=U[pro], name=f"Fiche test {cle}", category="manger",
                                        subcategory="Restaurant", address="1 rue Test", city="Montpellier",
@@ -259,8 +259,8 @@ def phase4(tok):
 
 
 if __name__ == "__main__":
-    preparer()
     try:
+        preparer()
         tok = {n: connexion(n) for n in ("gratuitA", "gratuitB", "pro1", "pro2")}
         tok["admin1"] = connexion("admin")
         try:

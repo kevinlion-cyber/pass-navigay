@@ -66,7 +66,7 @@ jobs:
           supabase functions list --project-ref "$REF_TEST" > /dev/null || echo "MANQUE : lecture des fonctions"
           for f in $( [ "$DIAGNOSTIC" = 1 ] && echo track || ls supabase/functions | grep -v '^_'); do
             echo "Déploiement de $f"
-            supabase functions deploy "$f" --project-ref "$REF_TEST" --no-verify-jwt --yes || echo "ÉCHEC déploiement $f"
+            supabase functions deploy "$f" --project-ref "$REF_TEST" --no-verify-jwt --yes || { echo "ÉCHEC déploiement $f"; exit 1; }
           done
       - name: Lancer les tests des phases 4 et 5
         if: ${{ hashFiles('test-intrusion/phase45.txt') != '' && env.DIAGNOSTIC != '1' }}
