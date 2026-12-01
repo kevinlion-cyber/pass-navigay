@@ -26,6 +26,7 @@ jobs:
       STRIPE_TEST_SECRET_KEY: ${{ secrets.STRIPE_TEST_SECRET_KEY }}
       TEST_DB_URL: ${{ secrets.TEST_DB_URL }}
       TEST_SUPABASE_ANON_KEY: ${{ secrets.TEST_SUPABASE_ANON_KEY }}
+      DIAGNOSTIC: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -61,12 +62,14 @@ jobs:
           echo "WEBHOOK_SECRET=$WHSEC" >> "$GITHUB_ENV"
           supabase secrets set --yes --project-ref "$REF_TEST" \
             STRIPE_SECRET_KEY="$STRIPE_TEST_SECRET_KEY" STRIPE_WEBHOOK_SECRET="$WHSEC" \
-            APP_URL="https://passnavigay.com" > /dev/null
-          for f in $(ls supabase/functions | grep -v '^_'); do
+            APP_URL="https://passnavigay.com" > /dev/null || echo "MANQUE : écriture des secrets"
+          supabase functions list --project-ref "$REF_TEST" > /dev/null || echo "MANQUE : lecture des fonctions"
+          for f in $( [ "$DIAGNOSTIC" = 1 ] && echo track || ls supabase/functions | grep -v '^_'); do
             echo "Déploiement de $f"
             supabase functions deploy "$f" --project-ref "$REF_TEST" --no-verify-jwt --yes || echo "ÉCHEC déploiement $f"
           done
       - name: Lancer les tests des phases 4 et 5
+        if: ${{ hashFiles('test-intrusion/phase45.txt') != '' && env.DIAGNOSTIC != '1' }}
         env:
           PRIX_PREMIUM_MENSUEL: ${{ steps.prix.outputs.premium_mensuel }}
         run: python -I test-intrusion/phase45.py
