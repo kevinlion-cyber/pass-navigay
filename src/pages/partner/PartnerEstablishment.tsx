@@ -12,7 +12,7 @@ import LoadingSpinner from '../../components/ui/LoadingSpinner';
 import EstablishmentGallerySection from './EstablishmentGallerySection';
 import BonASavoir from '../../components/ui/BonASavoir';
 import { normaliserEquipements } from '../../lib/importFiche';
-import { normaliserSiteWeb } from '../../lib/liens';
+import { normaliserSiteWeb, normaliserLien } from '../../lib/liens';
 
 // Limites de poids alignées sur le parcours d'inscription (RegisterStep3).
 // Pourquoi ici : l'interface annonçait une taille maximale qui n'était jamais
@@ -47,6 +47,9 @@ export default function PartnerEstablishment() {
   const [phone, setPhone] = useState(establishment.phone);
   const [website, setWebsite] = useState(establishment.website);
   const [description, setDescription] = useState(establishment.description);
+  const [reservationUrl, setReservationUrl] = useState(establishment.reservation_url || '');
+  const [instagramUrl, setInstagramUrl] = useState(establishment.instagram_url || '');
+  const [facebookUrl, setFacebookUrl] = useState(establishment.facebook_url || '');
   const [saving, setSaving] = useState(false);
   const [uploadProgress, setUploadProgress] = useState('');
   const [addressSuggestions, setAddressSuggestions] = useState<GeoFeature[]>([]);
@@ -120,6 +123,11 @@ export default function PartnerEstablishment() {
     e.preventDefault();
     const site = normaliserSiteWeb(website);
     if (site.erreur) { toast.error(site.erreur); return; }
+    const resa = normaliserLien(reservationUrl, 'reservation');
+    const insta = normaliserLien(instagramUrl, 'instagram');
+    const fb = normaliserLien(facebookUrl, 'facebook');
+    const erreurLien = resa.erreur || insta.erreur || fb.erreur;
+    if (erreurLien) { toast.error(erreurLien); return; }
     setSaving(true);
     try {
       let logoUrl = establishment.logo_url;
@@ -173,6 +181,7 @@ export default function PartnerEstablishment() {
         name, address, city, postal_code: postalCode,
         latitude: parseFloat(latitude), longitude: parseFloat(longitude),
         category, subcategory, phone, website: site.valeur, description,
+        reservation_url: resa.valeur, instagram_url: insta.valeur, facebook_url: fb.valeur,
         logo_url: logoUrl, banner_url: bannerUrl,
         opening_hours: openingHours,
         amenities,
@@ -293,8 +302,29 @@ export default function PartnerEstablishment() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-300 mb-1">Site web</label>
-                <input type="url" value={website} onChange={e => setWebsite(e.target.value)}
+                <input type="text" inputMode="url" value={website} onChange={e => setWebsite(e.target.value)}
                   placeholder="https://monsite.fr"
+                  className="input-field bg-light-bg dark:bg-dark-bg border-light-border dark:border-dark-border text-gray-900 dark:text-white" />
+              </div>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-300 mb-1">Lien de réservation en ligne</label>
+              <input type="text" inputMode="url" value={reservationUrl} onChange={e => setReservationUrl(e.target.value)}
+                placeholder="https://… (Planity, TheFork, Sensflow, Calendly…)"
+                className="input-field bg-light-bg dark:bg-dark-bg border-light-border dark:border-dark-border text-gray-900 dark:text-white" />
+              <p className="text-xs text-gray-500 mt-1">Collez le lien de votre page de réservation : un bouton « Réserver » apparaîtra sur votre fiche.</p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-300 mb-1">Instagram</label>
+                <input type="text" inputMode="url" value={instagramUrl} onChange={e => setInstagramUrl(e.target.value)}
+                  placeholder="@moncompte ou https://www.instagram.com/…"
+                  className="input-field bg-light-bg dark:bg-dark-bg border-light-border dark:border-dark-border text-gray-900 dark:text-white" />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-300 mb-1">Facebook</label>
+                <input type="text" inputMode="url" value={facebookUrl} onChange={e => setFacebookUrl(e.target.value)}
+                  placeholder="https://www.facebook.com/…"
                   className="input-field bg-light-bg dark:bg-dark-bg border-light-border dark:border-dark-border text-gray-900 dark:text-white" />
               </div>
             </div>

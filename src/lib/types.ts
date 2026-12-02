@@ -85,6 +85,10 @@ export interface Establishment {
   description: string;
   phone: string;
   website: string;
+  /** Migration 96 : bouton « Réserver » et réseaux sociaux de la fiche (adresses http(s) contrôlées par la base). */
+  reservation_url?: string | null;
+  instagram_url?: string | null;
+  facebook_url?: string | null;
   is_pro: boolean;
   pro_expires_at: string | null;
   stripe_subscription_id: string | null;

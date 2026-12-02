@@ -28,3 +28,36 @@ export function normaliserSiteWeb(saisie: string | null | undefined): { valeur: 
   }
   return { valeur: v };
 }
+
+export type GenreLien = 'reservation' | 'instagram' | 'facebook';
+
+const HOTES: Record<GenreLien, RegExp | null> = {
+  reservation: null,
+  instagram: /(^|\.)instagram\.com$/i,
+  facebook: /(^|\.)(facebook\.com|fb\.com|fb\.me)$/i,
+};
+
+const EXEMPLES: Record<GenreLien, string> = {
+  reservation: 'https://www.planity.com/mon-salon',
+  instagram: 'https://www.instagram.com/mon_compte',
+  facebook: 'https://www.facebook.com/ma.page',
+};
+
+/**
+ * Lien de réservation, Instagram ou Facebook d'une fiche (migration 96) : vide → null,
+ * « @mon_compte » → adresse Instagram complète, « www… » → « https://www… ».
+ * La base refait le même contrôle (pn_liens_fiche_surs).
+ */
+export function normaliserLien(saisie: string | null | undefined, genre: GenreLien): { valeur: string | null; erreur?: string } {
+  let v = (saisie || '').trim();
+  if (!v) return { valeur: null };
+  if (genre === 'instagram' && /^@?[a-z0-9._]{1,30}$/i.test(v)) v = `https://www.instagram.com/${v.replace(/^@/, '')}/`;
+  else if (genre === 'facebook' && /^@?[a-z0-9.]{5,50}$/i.test(v) && !v.includes('.com')) v = `https://www.facebook.com/${v.replace(/^@/, '')}`;
+  const lien = lienExterne(v);
+  const hote = lien ? new URL(lien).hostname : '';
+  if (!lien || (HOTES[genre] && !HOTES[genre]!.test(hote))) {
+    const nom = genre === 'reservation' ? 'de réservation' : genre === 'instagram' ? 'Instagram' : 'Facebook';
+    return { valeur: null, erreur: `Le lien ${nom} n'est pas valable. Exemple : ${EXEMPLES[genre]}` };
+  }
+  return { valeur: lien };
+}

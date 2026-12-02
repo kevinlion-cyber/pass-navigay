@@ -19,7 +19,7 @@ import GiftPeriodModal from '../../components/admin/GiftPeriodModal';
 import AdminReviewsSection from '../../components/admin/AdminReviewsSection';
 import BonASavoir from '../../components/ui/BonASavoir';
 import { normaliserEquipements } from '../../lib/importFiche';
-import { normaliserSiteWeb } from '../../lib/liens';
+import { normaliserSiteWeb, normaliserLien } from '../../lib/liens';
 
 const DAYS_ORDER = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
 const DAYS_LABELS: Record<string, string> = {
@@ -38,6 +38,9 @@ interface FormData {
   description: string;
   phone: string;
   website: string;
+  reservation_url: string;
+  instagram_url: string;
+  facebook_url: string;
   address: string;
   city: string;
   /** Ville de l'annuaire (tag), indépendante de l'adresse. */
@@ -58,6 +61,9 @@ const initialForm: FormData = {
   description: '',
   phone: '',
   website: '',
+  reservation_url: '',
+  instagram_url: '',
+  facebook_url: '',
   address: '',
   city: '',
   city_slug: '',
@@ -174,6 +180,9 @@ export default function EstablishmentEditSidebar({ establishmentId, onClose, onR
         description: d.description || '',
         phone: d.phone || '',
         website: d.website || '',
+        reservation_url: d.reservation_url || '',
+        instagram_url: d.instagram_url || '',
+        facebook_url: d.facebook_url || '',
         address: d.address || '',
         city: d.city || '',
         city_slug: d.city_slug || '',
@@ -292,6 +301,11 @@ export default function EstablishmentEditSidebar({ establishmentId, onClose, onR
     if (!validate() || !establishmentId) return;
     const site = normaliserSiteWeb(form.website);
     if (site.erreur) { toast.error(site.erreur); return; }
+    const resa = normaliserLien(form.reservation_url, 'reservation');
+    const insta = normaliserLien(form.instagram_url, 'instagram');
+    const fb = normaliserLien(form.facebook_url, 'facebook');
+    const erreurLien = resa.erreur || insta.erreur || fb.erreur;
+    if (erreurLien) { toast.error(erreurLien); return; }
     setSaving(true);
     try {
       let targetId = establishmentId;
@@ -311,6 +325,9 @@ export default function EstablishmentEditSidebar({ establishmentId, onClose, onR
           description: form.description,
           phone: form.phone,
           website: site.valeur,
+          reservation_url: resa.valeur,
+          instagram_url: insta.valeur,
+          facebook_url: fb.valeur,
           address: form.address,
           city: form.city,
           // Sans rattachement explicite, on reprend la ville de l'adresse :
@@ -372,6 +389,9 @@ export default function EstablishmentEditSidebar({ establishmentId, onClose, onR
             description: form.description,
             phone: form.phone,
             website: site.valeur,
+          reservation_url: resa.valeur,
+          instagram_url: insta.valeur,
+          facebook_url: fb.valeur,
             address: form.address,
             city: form.city,
             city_slug: form.city_slug || slugifyCity(form.city) || null,
@@ -453,7 +473,19 @@ export default function EstablishmentEditSidebar({ establishmentId, onClose, onR
         </SidebarField>
 
         <SidebarField label="Site web">
-          <SidebarInput value={form.website} onChange={(v) => set('website', v)} type="url" placeholder="https://…" />
+          <SidebarInput value={form.website} onChange={(v) => set('website', v)} placeholder="https://…" />
+        </SidebarField>
+
+        <SidebarField label="Lien de réservation">
+          <SidebarInput value={form.reservation_url} onChange={(v) => set('reservation_url', v)} placeholder="https://… (bouton « Réserver » sur la fiche)" />
+        </SidebarField>
+
+        <SidebarField label="Instagram">
+          <SidebarInput value={form.instagram_url} onChange={(v) => set('instagram_url', v)} placeholder="@compte ou https://www.instagram.com/…" />
+        </SidebarField>
+
+        <SidebarField label="Facebook">
+          <SidebarInput value={form.facebook_url} onChange={(v) => set('facebook_url', v)} placeholder="https://www.facebook.com/…" />
         </SidebarField>
 
         <div className="mb-2 mt-6">
