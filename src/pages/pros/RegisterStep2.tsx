@@ -3,6 +3,7 @@ import { geocodeSuggest, type GeoFeature } from '../../lib/geocode';
 import { supabase } from '../../lib/supabase';
 import { useCategories } from '../../contexts/CategoriesContext';
 import type { CategoryKey } from '../../lib/types';
+import { normaliserSiteWeb } from '../../lib/liens';
 
 export interface Step2Data {
   name: string;
@@ -123,6 +124,8 @@ export default function RegisterStep2({ data, onChange, onNext, onPrev, onRepren
     else if (data.latitude === null || data.longitude === null) {
       errs.address = "Choisissez votre adresse dans la liste pour situer votre établissement sur la carte.";
     }
+    const site = normaliserSiteWeb(data.website);
+    if (site.erreur) errs.website = site.erreur;
     if (!data.city.trim()) errs.city = 'Ce champ est requis.';
     if (!data.postal_code.trim()) errs.postal_code = 'Ce champ est requis.';
     else if (!/^[0-9]{5}$/.test(data.postal_code.trim())) errs.postal_code = 'Code postal invalide (5 chiffres).';
@@ -327,8 +330,9 @@ export default function RegisterStep2({ data, onChange, onNext, onPrev, onRepren
           onChange={(e) => set('website', e.target.value)}
           placeholder="https://monestablissement.fr"
           className="w-full px-4 py-3 rounded-[10px] text-[14px] text-white outline-none transition-colors focus:border-[#7B2D8B]"
-          style={{ background: '#0a0a0f', border: '1px solid #2a2a3a' }}
+          style={{ background: '#0a0a0f', border: `1px solid ${errors.website ? '#ef4444' : '#2a2a3a'}` }}
         />
+        {errors.website && <p className="text-[12px] text-red-500 mt-1">{errors.website}</p>}
       </div>
 
       <div>
