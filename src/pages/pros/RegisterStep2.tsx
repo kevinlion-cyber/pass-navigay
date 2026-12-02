@@ -4,6 +4,7 @@ import { supabase } from '../../lib/supabase';
 import { useCategories } from '../../contexts/CategoriesContext';
 import type { CategoryKey } from '../../lib/types';
 import { normaliserSiteWeb } from '../../lib/liens';
+import BonASavoir from '../../components/ui/BonASavoir';
 
 export interface Step2Data {
   name: string;
@@ -17,6 +18,8 @@ export interface Step2Data {
   phone: string;
   website: string;
   description: string;
+  /** Rubrique « Bon à savoir » de la fiche (equipements). */
+  amenities: string[];
 }
 
 interface RegisterStep2Props {
@@ -348,6 +351,14 @@ export default function RegisterStep2({ data, onChange, onNext, onPrev, onRepren
           {errors.description ? <p className="text-[12px] text-red-500">{errors.description}</p> : <span />}
           <p className="text-[12px]" style={{ color: '#606070' }}>{data.description.length} / 500</p>
         </div>
+      </div>
+
+      <div>
+        <label className="block text-[13px] font-medium text-[#c0c0d0] mb-1.5">Bon à savoir (optionnel)</label>
+        <p className="text-[12px] mb-2" style={{ color: '#606070' }}>
+          Cochez ce que vous proposez : ces informations s'affichent sur votre fiche. Vous pourrez les modifier plus tard.
+        </p>
+        <BonASavoir valeur={data.amenities} onChange={(v) => onChange({ ...data, amenities: v })} compact sombre />
       </div>
 
       <div className="flex gap-3 pt-2">

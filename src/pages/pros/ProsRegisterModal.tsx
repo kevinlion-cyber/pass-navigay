@@ -43,7 +43,7 @@ export default function ProsRegisterModal({ onClose, onSwitchToLogin, intentionP
   });
   const [step2, setStep2] = useState<Step2Data>({
     name: '', category: '', subcategory: '', address: '', city: '', postal_code: '',
-    latitude: null, longitude: null, phone: '', website: '', description: '',
+    latitude: null, longitude: null, phone: '', website: '', description: '', amenities: [],
   });
   const [step3, setStep3] = useState<Step3Data>({
     logoBlob: null, logoPreview: null, bannerBlob: null, bannerPreview: null,
@@ -200,6 +200,7 @@ export default function ProsRegisterModal({ onClose, onSwitchToLogin, intentionP
         phone: step2.phone,
         website: normaliserSiteWeb(step2.website).valeur,
         description: step2.description,
+        amenities: step2.amenities,
         logo_url: logoUrl,
         banner_url: bannerUrl,
         is_pro: false,
