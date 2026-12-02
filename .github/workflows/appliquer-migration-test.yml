@@ -37,3 +37,8 @@ jobs:
           done
           psql "$TEST_DB_URL" -c "select jobname from cron.job;" 
           psql "$TEST_DB_URL" -q -c "do \$\$ begin perform cron.unschedule(jobid) from cron.job; exception when others then null; end \$\$;"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Vérifier la migration 96
+        run: pip install -q "psycopg[binary]==3.2.3" && python -I test-intrusion/verif96.py
