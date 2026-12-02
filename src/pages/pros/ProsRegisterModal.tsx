@@ -9,6 +9,7 @@ import { VERSION_CONDITIONS } from '../../lib/conditions';
 import RegisterStep2, { type Step2Data } from './RegisterStep2';
 import RegisterStep3, { type Step3Data } from './RegisterStep3';
 import SignatureDocumentsPro, { signatureVide, signatureValide, enregistrerSignature, type SignatureData } from '../../components/pros/SignatureDocumentsPro';
+import { normaliserSiteWeb } from '../../lib/liens';
 
 interface ProsRegisterModalProps {
   onClose: () => void;
@@ -197,7 +198,7 @@ export default function ProsRegisterModal({ onClose, onSwitchToLogin, intentionP
         category: step2.category,
         subcategory: step2.subcategory,
         phone: step2.phone,
-        website: step2.website,
+        website: normaliserSiteWeb(step2.website).valeur,
         description: step2.description,
         logo_url: logoUrl,
         banner_url: bannerUrl,

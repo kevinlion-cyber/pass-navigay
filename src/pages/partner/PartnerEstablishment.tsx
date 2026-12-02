@@ -12,6 +12,7 @@ import LoadingSpinner from '../../components/ui/LoadingSpinner';
 import EstablishmentGallerySection from './EstablishmentGallerySection';
 import BonASavoir from '../../components/ui/BonASavoir';
 import { normaliserEquipements } from '../../lib/importFiche';
+import { normaliserSiteWeb } from '../../lib/liens';
 
 // Limites de poids alignées sur le parcours d'inscription (RegisterStep3).
 // Pourquoi ici : l'interface annonçait une taille maximale qui n'était jamais
@@ -117,6 +118,8 @@ export default function PartnerEstablishment() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    const site = normaliserSiteWeb(website);
+    if (site.erreur) { toast.error(site.erreur); return; }
     setSaving(true);
     try {
       let logoUrl = establishment.logo_url;
@@ -169,7 +172,7 @@ export default function PartnerEstablishment() {
       const { error } = await supabase.from('establishments').update({
         name, address, city, postal_code: postalCode,
         latitude: parseFloat(latitude), longitude: parseFloat(longitude),
-        category, subcategory, phone, website, description,
+        category, subcategory, phone, website: site.valeur, description,
         logo_url: logoUrl, banner_url: bannerUrl,
         opening_hours: openingHours,
         amenities,

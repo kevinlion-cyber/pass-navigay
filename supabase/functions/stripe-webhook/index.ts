@@ -208,6 +208,14 @@ Deno.serve(async (req: Request) => {
       }
     }
   } catch (err) {
+    // Abonnement introuvable chez Stripe (supprimé, ou mauvais compte) : réessayer ne
+    // changera rien. On note l'événement comme ignoré et on répond 200, sinon Stripe
+    // le renvoie pendant 3 jours pour rien (test d'intrusion du 01/12/2026).
+    if ((err as { code?: string })?.code === "resource_missing") {
+      console.warn("stripe-webhook: objet introuvable chez Stripe, événement ignoré", event.type, event.id);
+      await journal(db, event, "ignore", "resource_missing");
+      return json({ received: true, ignored: "resource_missing" });
+    }
     // Erreur → 500 : Stripe renverra l'événement plus tard (jusqu'à 3 jours).
     const msg = err instanceof Error ? err.message : String(err);
     console.error("stripe-webhook:", event.type, event.id, msg);

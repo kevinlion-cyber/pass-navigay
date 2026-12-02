@@ -19,6 +19,7 @@ import GiftPeriodModal from '../../components/admin/GiftPeriodModal';
 import AdminReviewsSection from '../../components/admin/AdminReviewsSection';
 import BonASavoir from '../../components/ui/BonASavoir';
 import { normaliserEquipements } from '../../lib/importFiche';
+import { normaliserSiteWeb } from '../../lib/liens';
 
 const DAYS_ORDER = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
 const DAYS_LABELS: Record<string, string> = {
@@ -289,6 +290,8 @@ export default function EstablishmentEditSidebar({ establishmentId, onClose, onR
 
   const handleSave = async () => {
     if (!validate() || !establishmentId) return;
+    const site = normaliserSiteWeb(form.website);
+    if (site.erreur) { toast.error(site.erreur); return; }
     setSaving(true);
     try {
       let targetId = establishmentId;
@@ -307,7 +310,7 @@ export default function EstablishmentEditSidebar({ establishmentId, onClose, onR
           name: form.name,
           description: form.description,
           phone: form.phone,
-          website: form.website,
+          website: site.valeur,
           address: form.address,
           city: form.city,
           // Sans rattachement explicite, on reprend la ville de l'adresse :
@@ -368,7 +371,7 @@ export default function EstablishmentEditSidebar({ establishmentId, onClose, onR
             name: form.name,
             description: form.description,
             phone: form.phone,
-            website: form.website,
+            website: site.valeur,
             address: form.address,
             city: form.city,
             city_slug: form.city_slug || slugifyCity(form.city) || null,

@@ -9,6 +9,7 @@ import { useCategories } from '../contexts/CategoriesContext';
 import type { CategoryKey, Establishment } from '../lib/types';
 import LoadingSpinner from '../components/ui/LoadingSpinner';
 import AuthGateModal from '../components/ui/AuthGateModal';
+import { normaliserSiteWeb } from '../lib/liens';
 
 export default function EstablishmentForm() {
   const { id } = useParams<{ id: string }>();
@@ -76,6 +77,8 @@ export default function EstablishmentForm() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
+    const site = normaliserSiteWeb(website);
+    if (site.erreur) { toast.error(site.erreur); return; }
 
     setSaving(true);
     let logo_url: string | undefined;
@@ -110,7 +113,7 @@ export default function EstablishmentForm() {
       subcategory,
       description,
       phone,
-      website,
+      website: site.valeur,
       ...(logo_url && { logo_url }),
       ...(!isEdit && { owner_id: user.id }),
     };

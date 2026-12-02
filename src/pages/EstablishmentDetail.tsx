@@ -13,6 +13,7 @@ import ShieldRating from '../components/ui/ShieldRating';
 import LoadingSpinner from '../components/ui/LoadingSpinner';
 import { trackEstablishmentView, track } from '../lib/analytics';
 import AuthGateModal from '../components/ui/AuthGateModal';
+import { lienExterne } from '../lib/liens';
 
 const DAYS_ORDER = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
 
@@ -490,15 +491,15 @@ export default function EstablishmentDetail() {
           </div>
         )}
 
-        {(establishment.phone || establishment.website) && (
+        {(establishment.phone || lienExterne(establishment.website)) && (
           <div className="flex flex-wrap gap-4 text-sm">
             {establishment.phone && (
               <a href={`tel:${establishment.phone}`} onClick={() => track('outbound_click', { kind: 'phone' }, establishment.id)} className="flex items-center gap-2 text-primary hover:underline">
                 <Phone size={14} /> {establishment.phone}
               </a>
             )}
-            {establishment.website && (
-              <a href={establishment.website} target="_blank" rel="noopener noreferrer" onClick={() => track('outbound_click', { kind: 'website' }, establishment.id)} className="flex items-center gap-2 text-primary hover:underline">
+            {lienExterne(establishment.website) && (
+              <a href={lienExterne(establishment.website)} target="_blank" rel="noopener noreferrer" onClick={() => track('outbound_click', { kind: 'website' }, establishment.id)} className="flex items-center gap-2 text-primary hover:underline">
                 <Globe size={14} /> Site web
               </a>
             )}
