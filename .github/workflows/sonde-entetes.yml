@@ -1,0 +1,25 @@
+# Sonde ponctuelle (copie de test uniquement) : en-têtes d'adresse IP vus par la base.
+name: Sonde des en-têtes IP (copie de test)
+on:
+  push:
+    branches: [test-intrusion]
+    paths: [test-intrusion/sonde.txt]
+permissions:
+  contents: read
+concurrency:
+  group: copie-test
+  cancel-in-progress: false
+jobs:
+  sonde:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      TEST_DB_URL: ${{ secrets.TEST_DB_URL }}
+      TEST_SUPABASE_ANON_KEY: ${{ secrets.TEST_SUPABASE_ANON_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q "psycopg[binary]==3.2.3" requests==2.32.3
+      - run: python -I test-intrusion/sonde_entetes.py
