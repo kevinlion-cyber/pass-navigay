@@ -439,8 +439,8 @@ Marketing statique (vouvoiement) : hero avec image, chiffres clés, "Pourquoi no
 
 * Étape 1 : infos perso (prénom, nom, email pro, téléphone, mot de passe)
 * Étape 2 : établissement (nom, catégorie/sous-catégorie dynamique, adresse Google Places autocomplete, ville, CP, téléphone, site, description 500 car.)
-* Étape 3 : logo (crop 1:1), bannière (crop 16:9), galerie jusqu'à 5 photos (crop 4:3)
-* Soumission séquentielle : Auth → profil → logos → établissement → photos → redirect dashboard
+* Étape 3 : logo (crop 1:1), bannière (crop 16:9). Pas de galerie : elle est réservée aux fiches Pro (migration 53) et se remplit dans Mon établissement après activation du Pass Pro (choix de Kévin, 02/12/2026)
+* Soumission séquentielle : Auth → profil → logos → établissement → redirect dashboard
 
 ### Mon établissement
 

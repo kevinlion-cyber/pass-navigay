@@ -215,23 +215,8 @@ export default function ProsRegisterModal({ onClose, onSwitchToLogin, intentionP
         toast.error('Votre signature de la charte n\'a pas pu être enregistrée. Vous pourrez la refaire depuis votre tableau de bord.');
       }
 
-      if (step3.galleryBlobs.length > 0) {
-        setLoaderStep(2);
-        for (let i = 0; i < step3.galleryBlobs.length; i++) {
-          const blob = step3.galleryBlobs[i];
-          const filename = `photo_${Date.now()}_${i}.jpg`;
-          const { data: photoData, error: photoErr } = await supabase.storage
-            .from('establishment-photos')
-            .upload(`${establishment.id}/${filename}`, blob, { contentType: 'image/jpeg' });
-          if (photoErr) throw new Error("Impossible d'envoyer vos photos. Réessayez.");
-          const photoUrl = supabase.storage.from('establishment-photos').getPublicUrl(photoData.path).data.publicUrl;
-          await supabase.from('establishment_photos').insert({
-            establishment_id: establishment.id,
-            url: photoUrl,
-            order_index: i,
-          });
-        }
-      }
+      // Galerie : réservée aux fiches Pro, elle n'est plus proposée à l'inscription (choix A de
+      // Kévin, 02/12/2026). Avant, les photos étaient envoyées puis refusées par la base, sans message.
 
       setLoaderStep(3);
       // Session ouverte (code vérifié) : la fonction envoie au compte connecté.
