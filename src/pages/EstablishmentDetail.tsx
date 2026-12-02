@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { MapPin, Phone, Globe, Heart, Share2, Calendar, Tag, CreditCard as Edit, ChevronLeft, ChevronRight, X, Clock, Map,
-  Sun, Coffee, Leaf, Beer, Wine, Music, Baby, Users, Dog, CalendarCheck, Truck, ShoppingBag, Utensils, Accessibility, Car, Wallet, Martini, Check, BadgeCheck, type LucideIcon } from 'lucide-react';
+  Sun, Coffee, Leaf, Beer, Wine, Music, Baby, Users, Dog, CalendarCheck, Truck, Instagram, Facebook, ShoppingBag, Utensils, Accessibility, Car, Wallet, Martini, Check, BadgeCheck, type LucideIcon } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../contexts/AuthContext';
@@ -479,6 +479,19 @@ export default function EstablishmentDetail() {
           </button>
         </div>
 
+        {/* Bouton « Réserver » : lien de réservation collé par le gérant (migration 96). */}
+        {lienExterne(establishment.reservation_url) && (
+          <a
+            href={lienExterne(establishment.reservation_url)}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => track('outbound_click', { kind: 'reservation' }, establishment.id)}
+            className="btn-primary w-full sm:w-auto justify-center inline-flex items-center gap-2"
+          >
+            <CalendarCheck size={18} /> Réserver
+          </a>
+        )}
+
         {/* Fiche entièrement visible par tout le monde (décision Kevin, juillet 2026) :
             la description, les contacts et les photos ne sont plus réservés aux Pro —
             c'est ce qui fait exister la fiche pour les visiteurs ET pour Google.
@@ -491,7 +504,7 @@ export default function EstablishmentDetail() {
           </div>
         )}
 
-        {(establishment.phone || lienExterne(establishment.website)) && (
+        {(establishment.phone || lienExterne(establishment.website) || lienExterne(establishment.instagram_url) || lienExterne(establishment.facebook_url)) && (
           <div className="flex flex-wrap gap-4 text-sm">
             {establishment.phone && (
               <a href={`tel:${establishment.phone}`} onClick={() => track('outbound_click', { kind: 'phone' }, establishment.id)} className="flex items-center gap-2 text-primary hover:underline">
@@ -501,6 +514,16 @@ export default function EstablishmentDetail() {
             {lienExterne(establishment.website) && (
               <a href={lienExterne(establishment.website)} target="_blank" rel="noopener noreferrer" onClick={() => track('outbound_click', { kind: 'website' }, establishment.id)} className="flex items-center gap-2 text-primary hover:underline">
                 <Globe size={14} /> Site web
+              </a>
+            )}
+            {lienExterne(establishment.instagram_url) && (
+              <a href={lienExterne(establishment.instagram_url)} target="_blank" rel="noopener noreferrer" onClick={() => track('outbound_click', { kind: 'instagram' }, establishment.id)} className="flex items-center gap-2 text-primary hover:underline">
+                <Instagram size={14} /> Instagram
+              </a>
+            )}
+            {lienExterne(establishment.facebook_url) && (
+              <a href={lienExterne(establishment.facebook_url)} target="_blank" rel="noopener noreferrer" onClick={() => track('outbound_click', { kind: 'facebook' }, establishment.id)} className="flex items-center gap-2 text-primary hover:underline">
+                <Facebook size={14} /> Facebook
               </a>
             )}
           </div>

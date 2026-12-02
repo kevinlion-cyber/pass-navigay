@@ -640,6 +640,10 @@ Rapport d'audit complet : document « Audit initial PassNavigay » (Claude Docs)
   `cf-connecting-ip` puis la DERNIÈRE adresse de `x-forwarded-for` (la première peut être inventée) ; questionnaire
   public limité à 10 réponses par IP et par heure (`pn_survey_limite`) ; `stripe-webhook` répond 200 « ignoré »
   quand l'objet n'existe plus chez Stripe. Rapport : document « Plan de test d'intrusion PassNavigay ».
+* **Réservation et réseaux** (migration 96, 02/12/2026) : colonnes `reservation_url` (bouton « Réserver » de la fiche),
+  `instagram_url`, `facebook_url`, remplies par le gérant (Mon établissement) ou l'admin ; contrôlées par la base
+  (`pn_lien_sur`, `pn_liens_fiche_surs` : http(s) seulement, domaine Instagram / Facebook imposé) et par
+  `normaliserLien` (`src/lib/liens.ts`, « @compte » accepté). Bloc 2 de la migration 85 relancé dans la 96.
 
 Tâches planifiées (pg_cron) : `pn-expire-offres` (3 h 15 UTC), `pn-purge-rgpd` (3 h 45 UTC), `pn-purge-avis-supprimes` (3 h 50 UTC), `pn-purge-acceptations` (3 h 55 UTC), `pn-purge-conservation` (3 h 58 UTC), `pn-hubspot` (toutes les 10 min, si besoin), `pn-purge-signalements-avis` (3 h 52 UTC), `pn-rappel-renouvellement` (8 h 20 UTC), `pn-purge-rappels-renouvellement` (le 1er du mois, 4 h 40 UTC).
 
