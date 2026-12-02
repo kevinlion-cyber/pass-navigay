@@ -30,6 +30,11 @@ export const EQUIPEMENTS = [
   'Musique live', 'Adapté enfants', 'Groupes', 'Animaux acceptés', 'Réservation', 'Livraison',
   'À emporter', 'Sur place', 'Accessible PMR', 'Parking', 'CB acceptée',
 ];
+/** Garde seulement les équipements connus (rubrique « Bon à savoir »). */
+export function normaliserEquipements(v: unknown): string[] {
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && EQUIPEMENTS.includes(x)) : [];
+}
+
 const JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
 
 export interface FicheLue {

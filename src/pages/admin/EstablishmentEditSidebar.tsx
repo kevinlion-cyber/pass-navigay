@@ -17,6 +17,8 @@ import ImageUploadWithCrop from '../../components/admin/ImageUploadWithCrop';
 import ConfirmModal from '../../components/admin/ConfirmModal';
 import GiftPeriodModal from '../../components/admin/GiftPeriodModal';
 import AdminReviewsSection from '../../components/admin/AdminReviewsSection';
+import BonASavoir from '../../components/ui/BonASavoir';
+import { normaliserEquipements } from '../../lib/importFiche';
 
 const DAYS_ORDER = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
 const DAYS_LABELS: Record<string, string> = {
@@ -109,6 +111,7 @@ export default function EstablishmentEditSidebar({ establishmentId, onClose, onR
   const [isPro, setIsPro] = useState(false);
   const [croppedBanner, setCroppedBanner] = useState<Blob | null>(null);
   const [croppedLogo, setCroppedLogo] = useState<Blob | null>(null);
+  const [amenities, setAmenities] = useState<string[]>([]);
   const [openingHours, setOpeningHours] = useState<Record<string, { open: string; close: string } | null>>(() => {
     const h: Record<string, { open: string; close: string } | null> = {};
     DAYS_ORDER.forEach((day) => { h[day] = null; });
@@ -185,6 +188,7 @@ export default function EstablishmentEditSidebar({ establishmentId, onClose, onR
       const h: Record<string, { open: string; close: string } | null> = {};
       DAYS_ORDER.forEach((day) => { h[day] = loadedHours[day] ?? null; });
       setOpeningHours(h);
+      setAmenities(normaliserEquipements((d as { amenities?: unknown }).amenities));
       setGalleryPhotos((photosRes.data || []).map((p) => ({ id: p.id, url: p.url, order_index: p.order_index })));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Erreur lors du chargement');
@@ -315,6 +319,7 @@ export default function EstablishmentEditSidebar({ establishmentId, onClose, onR
           latitude: coords ? coords[1] : 0,
           longitude: coords ? coords[0] : 0,
           opening_hours: openingHours,
+          amenities,
         }).select('id').single();
         if (error) throw error;
         targetId = created.id;
@@ -373,6 +378,7 @@ export default function EstablishmentEditSidebar({ establishmentId, onClose, onR
             banner_url: newBannerUrl,
             logo_url: newLogoUrl,
             opening_hours: openingHours,
+          amenities,
             ...(coords ? { latitude: coords[1], longitude: coords[0] } : {}),
           })
           .eq('id', targetId);
@@ -615,6 +621,13 @@ export default function EstablishmentEditSidebar({ establishmentId, onClose, onR
               </div>
             );
           })}
+        </div>
+
+        <div className="mb-2 mt-6">
+          <p className="text-[12px] uppercase tracking-[0.5px] text-[#606070] font-medium">Bon à savoir</p>
+        </div>
+        <div className="mb-5">
+          <BonASavoir valeur={amenities} onChange={setAmenities} compact />
         </div>
 
         {!isNew && establishmentId && (

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { Camera, Store as StoreIcon, Clock } from 'lucide-react';
+import { Camera, Store as StoreIcon, Clock, Info } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { translateDbError } from '../../lib/dbErrors';
 import { geocodeSuggest, type GeoFeature } from '../../lib/geocode';
@@ -10,6 +10,8 @@ import type { CategoryKey, Establishment, OpeningHours } from '../../lib/types';
 import RecadrageModal from '../../components/ui/RecadrageModal';
 import LoadingSpinner from '../../components/ui/LoadingSpinner';
 import EstablishmentGallerySection from './EstablishmentGallerySection';
+import BonASavoir from '../../components/ui/BonASavoir';
+import { normaliserEquipements } from '../../lib/importFiche';
 
 // Limites de poids alignées sur le parcours d'inscription (RegisterStep3).
 // Pourquoi ici : l'interface annonçait une taille maximale qui n'était jamais
@@ -48,6 +50,7 @@ export default function PartnerEstablishment() {
   const [uploadProgress, setUploadProgress] = useState('');
   const [addressSuggestions, setAddressSuggestions] = useState<GeoFeature[]>([]);
 
+  const [amenities, setAmenities] = useState<string[]>(() => normaliserEquipements(establishment.amenities));
   const initHours = (establishment.opening_hours as OpeningHours) || {};
   const [openingHours, setOpeningHours] = useState<Record<string, { open: string; close: string } | null>>(() => {
     const h: Record<string, { open: string; close: string } | null> = {};
@@ -169,6 +172,7 @@ export default function PartnerEstablishment() {
         category, subcategory, phone, website, description,
         logo_url: logoUrl, banner_url: bannerUrl,
         opening_hours: openingHours,
+        amenities,
         ...(cityChanged ? { city_slug: null } : {}),
       }).eq('id', establishment.id);
       if (error) throw new Error('Vos modifications n\'ont pas pu être enregistrées. Réessayez dans un instant.');
@@ -409,6 +413,16 @@ export default function PartnerEstablishment() {
               );
             })}
           </div>
+        </div>
+
+        {/* Bon à savoir : équipements et services affichés sur la fiche */}
+        <div className="mt-8 pt-8" style={{ borderTop: '1px solid var(--pn-border)' }}>
+          <h2 className="text-base font-bold text-gray-900 dark:text-white mb-1 flex items-center gap-2">
+            <Info size={16} className="text-gray-400" />
+            Bon à savoir
+          </h2>
+          <p className="text-sm text-gray-500 mb-4">Cochez ce que vous proposez : ces informations s'affichent sur votre fiche.</p>
+          <BonASavoir valeur={amenities} onChange={setAmenities} />
         </div>
 
         {/* SECTION 5: Gallery — réservée aux établissements Pro (demande Kevin) */}
