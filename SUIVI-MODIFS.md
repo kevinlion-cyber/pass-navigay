@@ -365,3 +365,8 @@ Rapport d'audit, section 7 (stockage et téléversements). Migration `92_limites
 - **Limites des dossiers publics** : images seulement (JPEG, PNG, WebP) ; 5 Mo (photos de profil, logos, bannières, photos d'établissement, d'événement, de promo) ; 10 Mo (`site-assets`, `place-photos`, alimentés par l'admin).
 - **Images plus légères** : recadrages enregistrés en JPEG qualité 0,82 au lieu de 0,9 (≈ 30 % plus légers) ; nouvelle fonction `reduireImage()` (`src/lib/recadrage.ts`) pour les photos envoyées sans recadrage — galerie Premium (1 600 px max) et logo du formulaire d'établissement (600 px, types limités).
 - Tests : migration sur base locale ; `reduireImage` dans Chrome (photo 4 000 × 3 000 → 1 600 × 1 200 en JPEG ; petite photo gardée telle quelle) ; typecheck, lint, build.
+
+### R38 — Politique de sécurité du contenu rendue active (09/12/2026)
+- `netlify.toml` : la politique complète testée en « rapport seulement » depuis le 29/11 (lot 6) devient active (`Content-Security-Policy`), avec `frame-ancestors 'none'`, `object-src 'none'`, `base-uri 'self'` conservés.
+- Vérifications : sur la version de test du 29/11, seule la barre d'outils Netlify des versions de test était signalée (absente du vrai site) ; depuis, aucun nouveau service externe chargé par le site (les ajouts concernent des liens Instagram / Facebook / réservation, qui ne sont pas concernés). Vérification dans la console du vrai site non faite (navigateur intégré indisponible ce jour-là).
+- Retour arrière : remettre la ligne en `Content-Security-Policy-Report-Only` et rétablir `Content-Security-Policy = "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"`.

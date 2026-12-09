@@ -617,8 +617,8 @@ Rapport d'audit complet : document « Audit initial PassNavigay » (Claude Docs)
   une galerie de membre dans un dossier public.
 * **Anti-abus et conservation** (migration 90, 29/11/2026, audit externe lot 6) : limites de débit `pn_limite(cle, max,
   secondes)` (service_role ; empreinte de l'IP) dans `geocode`, `track` et `chercher_fiches_existantes`. Durées de
-  conservation : **`docs/CONSERVATION-DONNEES.md`** (à tenir à jour à chaque nouvelle donnée). CSP complète en
-  « Report-Only » dans `netlify.toml`.
+  conservation : **`docs/CONSERVATION-DONNEES.md`** (à tenir à jour à chaque nouvelle donnée). CSP complète active
+  depuis le 09/12/2026 dans `netlify.toml` (tout nouveau service externe doit y être ajouté).
 * **Santé technique** (migration 91, 29/11/2026) : Admin → Santé (`admin_sante()`), journal `evenements_stripe` écrit par
   `stripe-webhook`. Toute nouvelle tâche planifiée doit s'appeler `pn-…` (elle apparaît alors dans la page) et avoir
   un nom lisible dans `NOMS` (`AdminSante.tsx`). GitHub vérifie aussi les failles des dépendances et l'absence de secrets.
