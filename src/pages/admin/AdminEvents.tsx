@@ -19,6 +19,9 @@ export default function AdminEvents() {
   const [catFilter, setCatFilter] = useState('all');
   const [subcatFilter, setSubcatFilter] = useState('all');
   const [priceFilter, setPriceFilter] = useState('all');
+  // Événements passés masqués par défaut (choix de Kévin, 09/12/2026) ; ils restent
+  // visibles d'un clic jusqu'à leur effacement automatique, 30 jours après leur fin.
+  const [showPast, setShowPast] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Event | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
@@ -27,7 +30,12 @@ export default function AdminEvents() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      let query = supabase.from('events').select('*, establishment:establishments(id, name)').order('event_date', { ascending: false });
+      let query = supabase.from('events').select('*, establishment:establishments(id, name)')
+        .order('event_date', { ascending: !showPast });
+      if (!showPast) {
+        const maintenant = new Date().toISOString();
+        query = query.or(`event_date.gte.${maintenant},end_date.gte.${maintenant}`);
+      }
       if (estFilter !== 'all') query = query.eq('establishment_id', estFilter);
       // Ville / catégorie / sous-catégorie se filtrent sur les établissements (intersection).
       if (cityFilter !== 'all' || catFilter !== 'all' || subcatFilter !== 'all') {
@@ -46,7 +54,7 @@ export default function AdminEvents() {
       setEvents((data as unknown as Event[]) || []);
     } catch { /* handled */ }
     setLoading(false);
-  }, [catFilter, cityFilter, estFilter, establishments, priceFilter, search, subcatFilter]);
+  }, [catFilter, cityFilter, estFilter, establishments, priceFilter, search, showPast, subcatFilter]);
 
   useEffect(() => {
     supabase.from('establishments').select('id, name, city, category, subcategory').order('name').then(({ data }) => {
@@ -54,7 +62,7 @@ export default function AdminEvents() {
     });
   }, []);
 
-  useEffect(() => { load(); }, [estFilter, cityFilter, catFilter, subcatFilter, priceFilter, search, establishments, load]);
+  useEffect(() => { load(); }, [estFilter, cityFilter, catFilter, subcatFilter, priceFilter, search, showPast, establishments, load]);
 
 
   const handleDelete = async () => {
@@ -93,6 +101,16 @@ export default function AdminEvents() {
           <option value="free">Gratuit</option>
           <option value="paid">Payant</option>
         </select>
+        <button
+          type="button"
+          onClick={() => setShowPast((v) => !v)}
+          className={`text-sm py-2 px-3 rounded-input border transition-colors ${showPast
+            ? 'border-primary text-primary bg-primary/10'
+            : 'border-light-border dark:border-dark-border text-gray-600 dark:text-gray-300'}`}
+          title="Les événements passés sont effacés automatiquement 30 jours après leur fin"
+        >
+          {showPast ? 'Masquer les événements passés' : 'Afficher les événements passés'}
+        </button>
         {(() => { const cs = [...new Set(establishments.map((e) => e.city).filter(Boolean))].sort(); return cs.length > 0 && (
           <select value={cityFilter} onChange={(e) => setCityFilter(e.target.value)} className="input-field bg-light-surface dark:bg-dark-surface border-light-border dark:border-dark-border text-gray-900 dark:text-white text-sm w-auto py-2">
             <option value="all">Toutes les villes</option>

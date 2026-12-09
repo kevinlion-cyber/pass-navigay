@@ -65,9 +65,14 @@ export default function PartnerEvents() {
     try {
       // Supabase ne lève pas d'exception : l'erreur arrive dans `error`. Sans ce test,
       // le gérant verrait « aucun événement » alors que le chargement a échoué.
+      // Seulement les événements à venir ou en cours (choix de Kévin, 09/12/2026) : les
+      // événements passés ne s'affichent plus, et sont effacés 30 jours après leur fin
+      // (fonction purge-evenements, migration 98).
+      const maintenant = new Date().toISOString();
       const { data, error } = await supabase.from('events').select('*')
         .eq('establishment_id', establishment.id)
-        .order('event_date', { ascending: false });
+        .or(`event_date.gte.${maintenant},end_date.gte.${maintenant}`)
+        .order('event_date', { ascending: true });
       if (error) throw error;
       setEvents((data as Event[]) || []);
     } catch {

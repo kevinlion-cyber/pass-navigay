@@ -33,6 +33,7 @@ const NOMS: Record<string, string> = {
   'pn-purge-brouillons-evenements': 'Effacement des brouillons d’événements',
   'pn-comptes-inactifs': 'Comptes inactifs (3 ans)',
   'pn-hubspot': 'Envoi vers HubSpot',
+  'pn-purge-evenements': 'Effacement des événements passés (30 jours)',
   'pn-purge-signalements-avis': 'Effacement des avis signalés traités (1 an)',
   'pn-rappel-renouvellement': 'Rappel avant renouvellement annuel (e-mail)',
   'pn-purge-rappels-renouvellement': 'Effacement des traces de rappel (5 ans)',
