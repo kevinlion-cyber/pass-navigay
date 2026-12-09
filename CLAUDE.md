@@ -646,6 +646,8 @@ Rapport d'audit complet : document « Audit initial PassNavigay » (Claude Docs)
   le lien `/desinscription` (jeton HMAC, secret Vault `pn_desinscription`) ; liste `desinscriptions_emails` = empreintes
   sha256, jamais l'adresse ; respectée aussi par la relance « Revendiquez votre page ». Pas de pixel de suivi. Tout nouvel
   envoi commercial doit passer par ce mécanisme (CNIL : identité de l'expéditeur + opposition simple).
+  Type `revendication` (fiches non inscrites, une seule relance, bouton vers `/revendiquer/<id>`) : remplace l'envoi de
+  `pros-outreach` (qui ne sert plus qu'à trouver les adresses). Plafond 60 par envoi (forfait gratuit Resend : 100/jour).
 * **Recherche** : `src/lib/recherche.ts` (`motifRecherche`) pour tout filtre `or(...)` construit avec un texte tapé.
 * **Correctifs du test d'intrusion** (migration 95, 02/12/2026) : site web d'une fiche limité à http(s) par la base
   (`pn_site_web_sur`, « www.site.fr » complété en https://) et jamais affiché autrement (`src/lib/liens.ts` :

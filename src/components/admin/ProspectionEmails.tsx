@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Mail, Loader2, Send, X, FlaskConical } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { supabase } from '../../lib/supabase';
@@ -13,7 +14,12 @@ import ConfirmModal from './ConfirmModal';
 
 type Statut = 'pro' | 'gratuit' | 'non_inscrit';
 const STATUTS: [Statut, string][] = [['pro', 'Pro'], ['gratuit', 'Inscrits gratuits'], ['non_inscrit', 'Non inscrits (adresse trouvée)']];
-interface Resume { fiches: number; adresses: number; desinscrits: number; destinataires: number }
+interface Resume { fiches: number; adresses: number; desinscrits: number; destinataires: number; max_par_envoi: number; a_envoyer: number }
+type TypeEmail = 'presentation' | 'revendication';
+
+// Texte proposé pour l'invitation à revendiquer (modifiable avant l'envoi).
+const SUJET_REVENDICATION = 'Votre établissement est sur Pass Navigay';
+const MESSAGE_REVENDICATION = "Votre établissement est référencé sur Pass Navigay, l'annuaire des lieux accueillants pour la communauté LGBT+, partout en France.\n\nEn revendiquant votre page, gratuitement, vous pourrez compléter vos informations, ajouter vos photos, répondre aux avis et gagner en visibilité auprès de notre communauté.";
 
 const pill = (actif: boolean) =>
   `px-2.5 py-1 rounded-pill text-xs font-medium border transition-colors ${actif ? 'bg-primary/15 text-primary border-primary/40' : 'text-gray-500 border-light-border dark:border-dark-border hover:text-gray-900 dark:hover:text-white'}`;
@@ -32,36 +38,49 @@ async function appeler(body: Record<string, unknown>) {
 }
 
 export default function ProspectionEmails() {
+  const [params] = useSearchParams();
+  const [type, setType] = useState<TypeEmail>(params.get('type') === 'revendication' ? 'revendication' : 'presentation');
   const { categories } = useCategories();
   const villesCouvertes = useCoveredCities();
   const [cats, setCats] = useState<string[]>([]);
   const [sousCats, setSousCats] = useState<string[]>([]);
   const [villes, setVilles] = useState<string[]>([]);
   const [statuts, setStatuts] = useState<Statut[]>(['gratuit', 'non_inscrit']);
-  const [sujet, setSujet] = useState('');
-  const [message, setMessage] = useState('');
+  const [sujet, setSujet] = useState(type === 'revendication' ? SUJET_REVENDICATION : '');
+  const [message, setMessage] = useState(type === 'revendication' ? MESSAGE_REVENDICATION : '');
+  const revendication = type === 'revendication';
+
+  const choisirType = (t: TypeEmail) => {
+    setType(t);
+    // Texte proposé pour la revendication, seulement si rien n'a encore été écrit (ou si c'était ce texte).
+    if (t === 'revendication' && (!sujet.trim() || sujet === SUJET_REVENDICATION) && (!message.trim() || message === MESSAGE_REVENDICATION)) {
+      setSujet(SUJET_REVENDICATION); setMessage(MESSAGE_REVENDICATION);
+    }
+    if (t === 'presentation' && sujet === SUJET_REVENDICATION && message === MESSAGE_REVENDICATION) { setSujet(''); setMessage(''); }
+  };
   const [resume, setResume] = useState<Resume | null>(null);
   const [calcul, setCalcul] = useState(false);
   const [envoi, setEnvoi] = useState<'' | 'test' | 'send'>('');
   const [confirmer, setConfirmer] = useState(false);
 
-  const filtres = useMemo(() => ({ categories: cats, sous_categories: sousCats, villes, statuts }), [cats, sousCats, villes, statuts]);
+  const statutsEffectifs = useMemo<Statut[]>(() => (revendication ? ['non_inscrit'] : statuts), [revendication, statuts]);
+  const filtres = useMemo(() => ({ categories: cats, sous_categories: sousCats, villes, statuts: statutsEffectifs }), [cats, sousCats, villes, statutsEffectifs]);
   const sousCatsPossibles = useMemo(() => cats.flatMap((c) => categories[c]?.subcategories ?? []), [cats, categories]);
 
   // Une sous-catégorie dont la catégorie a été retirée n'est plus ciblée.
   useEffect(() => { setSousCats((s) => s.filter((x) => sousCatsPossibles.includes(x))); }, [sousCatsPossibles]);
 
   useEffect(() => {
-    if (!statuts.length) { setResume(null); return; }
+    if (!statutsEffectifs.length) { setResume(null); return; }
     setCalcul(true);
     const t = setTimeout(() => {
-      appeler({ mode: 'count', filtres })
+      appeler({ mode: 'count', type, filtres })
         .then((d) => setResume(d as Resume))
         .catch((e) => { setResume(null); toast.error(e instanceof Error ? e.message : 'Erreur'); })
         .finally(() => setCalcul(false));
     }, 400);
     return () => clearTimeout(t);
-  }, [filtres, statuts.length]);
+  }, [filtres, statutsEffectifs.length, type]);
 
   const basculer = <T,>(liste: T[], v: T) => (liste.includes(v) ? liste.filter((x) => x !== v) : [...liste, v]);
   const nomVille = (slug: string) => villesCouvertes.find((v) => v.slug === slug)?.name ?? slug;
@@ -69,12 +88,15 @@ export default function ProspectionEmails() {
   const envoyer = async (mode: 'test' | 'send') => {
     setEnvoi(mode);
     try {
-      const d = await appeler({ mode, filtres, sujet: sujet.trim(), message: message.trim() });
+      const d = await appeler({ mode, type, filtres, sujet: sujet.trim(), message: message.trim() });
       if (mode === 'test') toast.success("E-mail de test envoyé à l'adresse de votre compte");
       else {
         toast.success(`${d.envoyes} e-mail${d.envoyes > 1 ? 's' : ''} envoyé${d.envoyes > 1 ? 's' : ''} sur ${d.destinataires}`);
         if (d.erreurs?.length) toast.error(`Certains lots ont échoué : ${d.erreurs[0]}`);
-        setSujet(''); setMessage(''); setConfirmer(false);
+        if (d.restants > 0) toast(`${d.restants} fiche${d.restants > 1 ? 's' : ''} restante${d.restants > 1 ? 's' : ''} : relancez l'envoi demain (limite par envoi).`, { duration: 8000 });
+        setConfirmer(false);
+        if (revendication) setResume(null); else { setSujet(''); setMessage(''); }
+        if (revendication) appeler({ mode: 'count', type, filtres }).then((r) => setResume(r as Resume)).catch(() => {});
       }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Erreur');
@@ -82,8 +104,9 @@ export default function ProspectionEmails() {
     setEnvoi('');
   };
 
-  const n = resume?.destinataires ?? 0;
-  const pret = !!sujet.trim() && !!message.trim() && statuts.length > 0;
+  const n = resume?.a_envoyer ?? 0;
+  const tropPourUnEnvoi = !revendication && !!resume && resume.destinataires > resume.max_par_envoi;
+  const pret = !!sujet.trim() && !!message.trim() && statutsEffectifs.length > 0;
 
   return (
     <div className="bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded-card p-5 space-y-4">
@@ -99,13 +122,29 @@ export default function ProspectionEmails() {
       </div>
 
       <div className="space-y-2">
-        <p className="text-xs font-medium text-gray-700 dark:text-gray-300">Statut</p>
+        <p className="text-xs font-medium text-gray-700 dark:text-gray-300">Type d'e-mail</p>
         <div className="flex flex-wrap gap-1.5">
-          {STATUTS.map(([v, label]) => (
-            <button key={v} type="button" onClick={() => setStatuts(basculer(statuts, v))} className={pill(statuts.includes(v))}>{label}</button>
-          ))}
+          <button type="button" onClick={() => choisirType('revendication')} className={pill(revendication)}>Invitation à revendiquer sa fiche</button>
+          <button type="button" onClick={() => choisirType('presentation')} className={pill(!revendication)}>Présentation du Pass Pro</button>
         </div>
+        {revendication && (
+          <p className="text-xs text-gray-500">
+            Fiches <strong>non revendiquées</strong> dont l'adresse a été trouvée, jamais relancées. Le bouton de chaque e-mail mène à la page
+            de revendication de sa fiche ; une fiche relancée ne l'est plus jamais. Pour trouver des adresses : Admin → Revendications.
+          </p>
+        )}
       </div>
+
+      {!revendication && (
+        <div className="space-y-2">
+          <p className="text-xs font-medium text-gray-700 dark:text-gray-300">Statut</p>
+          <div className="flex flex-wrap gap-1.5">
+            {STATUTS.map(([v, label]) => (
+              <button key={v} type="button" onClick={() => setStatuts(basculer(statuts, v))} className={pill(statuts.includes(v))}>{label}</button>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="space-y-2">
         <p className="text-xs font-medium text-gray-700 dark:text-gray-300">Catégories <span className="text-gray-500 font-normal">(aucune = toutes)</span></p>
@@ -147,13 +186,23 @@ export default function ProspectionEmails() {
       </div>
 
       <div className="rounded-input bg-light-bg dark:bg-dark-bg border border-light-border dark:border-dark-border px-3 py-2 text-xs text-gray-600 dark:text-gray-400">
-        {!statuts.length ? 'Choisissez au moins un statut.'
+        {!statutsEffectifs.length ? 'Choisissez au moins un statut.'
           : calcul || !resume ? <span className="inline-flex items-center gap-1.5"><Loader2 size={12} className="animate-spin" /> Calcul des destinataires…</span>
           : <>
               <strong className="text-gray-900 dark:text-white">{resume.destinataires}</strong> destinataire{resume.destinataires > 1 ? 's' : ''}
               {' '}· {resume.fiches} fiche{resume.fiches > 1 ? 's' : ''} ciblée{resume.fiches > 1 ? 's' : ''}
               {resume.fiches - resume.adresses > 0 && <> · {resume.fiches - resume.adresses} sans adresse ou en double</>}
               {resume.desinscrits > 0 && <> · {resume.desinscrits} désinscrit{resume.desinscrits > 1 ? 's' : ''} écarté{resume.desinscrits > 1 ? 's' : ''}</>}
+              {revendication && resume.destinataires > resume.a_envoyer && (
+                <p className="mt-1 text-amber-600 dark:text-amber-400">
+                  {resume.a_envoyer} seront envoyés maintenant (limite de {resume.max_par_envoi} par envoi) ; les {resume.destinataires - resume.a_envoyer} autres au prochain envoi, demain.
+                </p>
+              )}
+              {tropPourUnEnvoi && (
+                <p className="mt-1 text-amber-600 dark:text-amber-400">
+                  Plus de {resume.max_par_envoi} destinataires : affinez par catégorie ou par ville (limite par envoi du forfait Resend).
+                </p>
+              )}
             </>}
       </div>
 
@@ -167,7 +216,7 @@ export default function ProspectionEmails() {
           <p className="font-medium text-gray-800 dark:text-gray-200">Aperçu</p>
           <p>Bonjour <strong>[nom de l'établissement]</strong>,</p>
           {message.split(/\n{2,}|\n/).map((p) => p.trim()).filter(Boolean).map((p, i) => <p key={i}>{p}</p>)}
-          <p className="text-primary">[Bouton : Découvrir Pass Navigay Pro]</p>
+          <p className="text-primary">[Bouton : {revendication ? 'Revendiquer ma page' : 'Découvrir Pass Navigay Pro'}]</p>
           <p className="text-[11px] text-gray-500 border-t border-light-border dark:border-dark-border pt-2">
             Cet e-mail vous est envoyé par IDKL (SASU), 47 rue Vivienne, 75002 Paris, éditeur de Pass Navigay, parce que votre
             établissement est référencé sur passnavigay.com. <span className="underline">Ne plus recevoir nos e-mails</span>
@@ -180,7 +229,7 @@ export default function ProspectionEmails() {
           className="text-sm flex items-center gap-1.5 py-2 px-4 rounded-input border border-light-border dark:border-dark-border text-gray-700 dark:text-gray-300 hover:border-primary disabled:opacity-50">
           {envoi === 'test' ? <Loader2 size={15} className="animate-spin" /> : <FlaskConical size={15} />} M'envoyer un test
         </button>
-        <button type="button" onClick={() => setConfirmer(true)} disabled={!pret || !n || !!envoi || calcul}
+        <button type="button" onClick={() => setConfirmer(true)} disabled={!pret || !n || !!envoi || calcul || tropPourUnEnvoi}
           className="btn-primary text-sm flex items-center gap-1.5 py-2 px-4 disabled:opacity-50">
           <Send size={15} /> Envoyer{n ? ` à ${n}` : ''}
         </button>

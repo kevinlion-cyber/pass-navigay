@@ -133,4 +133,15 @@ test.describe('Administrateur', () => {
     expect(journal.appels.some((a) => a.startsWith('prospection') && a.includes('"mode":"count"'))).toBe(true);
     expect(erreurs).toEqual([]);
   });
+
+  test("l'invitation à revendiquer est proposée depuis les revendications", async ({ page }) => {
+    const erreurs = surveillerErreurs(page);
+    const journal = await brancher(page, 'admin', { doubleAuth: true });
+    await page.goto('/admin/partenaires?type=revendication');
+    await expect(page.getByPlaceholder("Objet de l'e-mail")).toHaveValue('Votre établissement est sur Pass Navigay');
+    await expect(page.getByText('[Bouton : Revendiquer ma page]')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Envoyer à 8' })).toBeVisible();
+    expect(journal.appels.some((a) => a.includes('"type":"revendication"') && a.includes('"statuts":["non_inscrit"]'))).toBe(true);
+    expect(erreurs).toEqual([]);
+  });
 });

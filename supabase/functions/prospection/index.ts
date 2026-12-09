@@ -13,11 +13,19 @@
 //   - count : { filtres } → nombre de fiches, d'adresses, de désinscrits écartés
 //   - test  : { filtres, sujet, message } → un seul e-mail, à l'adresse de l'admin connecté
 //   - send  : { filtres, sujet, message } → envoi réel, journalisé dans envois_prospection
+//
+// Deux types d'e-mail (paramètre `type`) :
+//   - presentation (par défaut) : bouton « Découvrir Pass Navigay Pro » ;
+//   - revendication : fiches NON inscrites seulement, jamais relancées (outreach_sent_at), bouton
+//     « Revendiquer ma page » vers la page de revendication de CHAQUE fiche ; outreach_sent_at rempli
+//     après l'envoi. Au-delà du plafond par envoi, les suivantes partent à l'envoi suivant.
+// Plafond par envoi : secret PROSPECTION_MAX_PAR_ENVOI (60 par défaut : le forfait gratuit de Resend
+// limite à 100 e-mails par jour, codes de vérification des inscriptions compris).
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 
 const SITE = "https://passnavigay.com";
 const EXPEDITEUR = "Pass Navigay <bonjour@passnavigay.com>";
-const MAX_DESTINATAIRES = 2000;
+const MAX_PAR_ENVOI = Math.max(1, Math.min(2000, Number(Deno.env.get("PROSPECTION_MAX_PAR_ENVOI")) || 60));
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -49,7 +57,9 @@ function nettoyer(f: unknown): Required<Filtres> {
   return { categories: liste(o.categories), sous_categories: liste(o.sous_categories, 200), villes: liste(o.villes, 200), statuts };
 }
 
-function corpsHtml(nom: string, message: string, lienDesinscription: string): string {
+interface Bouton { url: string; libelle: string }
+
+function corpsHtml(nom: string, message: string, bouton: Bouton, lienDesinscription: string): string {
   const paragraphes = message.split(/\n{2,}|\n/).map((p) => p.trim()).filter(Boolean)
     .map((p) => `<p style="margin:0 0 14px">${esc(p)}</p>`).join("");
   return `<div style="background:#f4f4f7;padding:32px 12px;font-family:-apple-system,'Segoe UI',Roboto,Arial,sans-serif;">
@@ -58,7 +68,7 @@ function corpsHtml(nom: string, message: string, lienDesinscription: string): st
     <div style="padding:32px;color:#1a1a2e;font-size:15px;line-height:1.6;">
       <p style="margin:0 0 14px">Bonjour <strong>${esc(nom)}</strong>,</p>
       ${paragraphes}
-      <div style="text-align:center;margin:26px 0;"><a href="${SITE}/pros" style="display:inline-block;background:#7B2D8B;color:#fff;text-decoration:none;padding:13px 30px;border-radius:10px;font-weight:600;">Découvrir Pass Navigay Pro</a></div>
+      <div style="text-align:center;margin:26px 0;"><a href="${bouton.url}" style="display:inline-block;background:#7B2D8B;color:#fff;text-decoration:none;padding:13px 30px;border-radius:10px;font-weight:600;">${esc(bouton.libelle)}</a></div>
     </div>
     <div style="padding:16px 32px;border-top:1px solid #f0f0f4;color:#9090a0;font-size:12px;line-height:1.5;text-align:center;">
       Cet e-mail vous est envoyé par IDKL (SASU), 47 rue Vivienne, 75002 Paris, éditeur de Pass Navigay, parce que votre établissement est référencé sur passnavigay.com.<br>
@@ -68,8 +78,8 @@ function corpsHtml(nom: string, message: string, lienDesinscription: string): st
 </div>`;
 }
 
-function corpsTexte(nom: string, message: string, lienDesinscription: string): string {
-  return `Bonjour ${nom},\n\n${message.trim()}\n\nDécouvrir Pass Navigay Pro : ${SITE}/pros\n\n--\nCet e-mail vous est envoyé par IDKL (SASU), 47 rue Vivienne, 75002 Paris, éditeur de Pass Navigay, parce que votre établissement est référencé sur passnavigay.com.\nNe plus recevoir nos e-mails : ${lienDesinscription}`;
+function corpsTexte(nom: string, message: string, bouton: Bouton, lienDesinscription: string): string {
+  return `Bonjour ${nom},\n\n${message.trim()}\n\n${bouton.libelle} : ${bouton.url}\n\n--\nCet e-mail vous est envoyé par IDKL (SASU), 47 rue Vivienne, 75002 Paris, éditeur de Pass Navigay, parce que votre établissement est référencé sur passnavigay.com.\nNe plus recevoir nos e-mails : ${lienDesinscription}`;
 }
 
 Deno.serve(async (req: Request) => {
@@ -85,11 +95,13 @@ Deno.serve(async (req: Request) => {
 
     const corps = await req.json().catch(() => ({}));
     const mode = corps.mode as string;
+    const revendication = corps.type === "revendication";
     const f = nettoyer(corps.filtres);
+    if (revendication) f.statuts = ["non_inscrit"];
     if (!f.statuts.length) return json({ error: "Choisissez au moins un statut" }, 400);
 
     // Fiches ciblées.
-    let q = svc.from("establishments").select("id, name, category, subcategory, city_slug, is_pro, owner_id, contact_email");
+    let q = svc.from("establishments").select("id, name, category, subcategory, city_slug, is_pro, owner_id, contact_email, outreach_sent_at");
     if (f.categories.length) q = q.in("category", f.categories);
     if (f.sous_categories.length) q = q.in("subcategory", f.sous_categories);
     if (f.villes.length) q = q.in("city_slug", f.villes);
@@ -97,8 +109,9 @@ Deno.serve(async (req: Request) => {
     if (eF) throw eF;
     const retenues = (fiches ?? []).filter((e) => {
       const s: Statut = e.is_pro ? "pro" : e.owner_id ? "gratuit" : "non_inscrit";
+      if (revendication && e.outreach_sent_at) return false; // déjà relancée (ou adresse désinscrite)
       return f.statuts.includes(s);
-    });
+    }).sort((a, b) => String(a.name).localeCompare(String(b.name), "fr"));
 
     // Adresse : celle du compte du gérant, sinon l'adresse de contact de la fiche.
     const proprietaires = [...new Set(retenues.map((e) => e.owner_id).filter(Boolean))] as string[];
@@ -108,17 +121,24 @@ Deno.serve(async (req: Request) => {
       (p ?? []).forEach((x: { id: string; email: string | null }) => { if (x.email) adresseCompte[x.id] = x.email; });
     }
     const brut = retenues
-      .map((e) => ({ nom: e.name as string, email: ((e.owner_id && adresseCompte[e.owner_id]) || e.contact_email || "").trim().toLowerCase() }))
+      .map((e) => ({ id: e.id as string, nom: e.name as string, email: ((e.owner_id && adresseCompte[e.owner_id]) || e.contact_email || "").trim().toLowerCase() }))
       .filter((d) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email));
 
     // Dédoublonnage (une adresse = un e-mail, au nom de la première fiche) et désinscriptions.
-    const parAdresse = new Map<string, string>();
-    for (const d of brut) if (!parAdresse.has(d.email)) parAdresse.set(d.email, d.nom);
+    const parAdresse = new Map<string, { nom: string; id: string; ids: string[] }>();
+    for (const d of brut) {
+      const deja = parAdresse.get(d.email);
+      if (deja) deja.ids.push(d.id); else parAdresse.set(d.email, { nom: d.nom, id: d.id, ids: [d.id] });
+    }
     const { data: prep, error: eP } = await svc.rpc("pn_preparer_destinataires", { p_emails: [...parAdresse.keys()] });
     if (eP) throw eP;
     const lignes = (prep ?? []) as { email: string; empreinte: string; jeton: string; desinscrit: boolean }[];
     const destinataires = lignes.filter((l) => !l.desinscrit);
-    const resume = { fiches: retenues.length, adresses: lignes.length, desinscrits: lignes.length - destinataires.length, destinataires: destinataires.length };
+    const resume = {
+      fiches: retenues.length, adresses: lignes.length, desinscrits: lignes.length - destinataires.length,
+      destinataires: destinataires.length, max_par_envoi: MAX_PAR_ENVOI,
+      a_envoyer: revendication ? Math.min(destinataires.length, MAX_PAR_ENVOI) : destinataires.length,
+    };
 
     if (mode === "count") return json(resume);
 
@@ -129,9 +149,12 @@ Deno.serve(async (req: Request) => {
     if (!cleResend) return json({ error: "RESEND_API_KEY manquante" }, 500);
 
     const lien = (l: { empreinte: string; jeton: string }) => `${SITE}/desinscription?h=${l.empreinte}&t=${l.jeton}`;
-    const courriel = (to: string, nom: string, l: { empreinte: string; jeton: string }) => ({
+    const bouton = (idFiche: string): Bouton => revendication
+      ? { url: `${SITE}/revendiquer/${idFiche}`, libelle: "Revendiquer ma page" }
+      : { url: `${SITE}/pros`, libelle: "Découvrir Pass Navigay Pro" };
+    const courriel = (to: string, fiche: { nom: string; id: string }, l: { empreinte: string; jeton: string }) => ({
       from: EXPEDITEUR, to: [to], subject: sujet,
-      html: corpsHtml(nom, message, lien(l)), text: corpsTexte(nom, message, lien(l)),
+      html: corpsHtml(fiche.nom, message, bouton(fiche.id), lien(l)), text: corpsTexte(fiche.nom, message, bouton(fiche.id), lien(l)),
       headers: { "List-Unsubscribe": `<${lien(l)}>` },
     });
 
@@ -139,7 +162,7 @@ Deno.serve(async (req: Request) => {
       if (!moi.email) return json({ error: "Votre compte n'a pas d'adresse e-mail" }, 400);
       const { data: p } = await svc.rpc("pn_preparer_destinataires", { p_emails: [moi.email] });
       const l = (p ?? [])[0];
-      const exemple = destinataires[0] ? parAdresse.get(destinataires[0].email)! : "Nom de l'établissement";
+      const exemple = destinataires[0] ? parAdresse.get(destinataires[0].email)! : { nom: "Nom de l'établissement", id: "exemple" };
       const r = await fetch("https://api.resend.com/emails", {
         method: "POST", headers: { Authorization: `Bearer ${cleResend}`, "Content-Type": "application/json" },
         body: JSON.stringify(courriel(moi.email, exemple, l)),
@@ -150,26 +173,37 @@ Deno.serve(async (req: Request) => {
 
     if (mode !== "send") return json({ error: "mode requis (count | test | send)" }, 400);
     if (!destinataires.length) return json({ error: "Aucun destinataire" }, 400);
-    if (destinataires.length > MAX_DESTINATAIRES) return json({ error: `Plus de ${MAX_DESTINATAIRES} destinataires : affinez la cible` }, 400);
+    if (!revendication && destinataires.length > MAX_PAR_ENVOI) {
+      return json({ error: `Plus de ${MAX_PAR_ENVOI} destinataires : affinez la cible (limite par envoi)` }, 400);
+    }
+    const aEnvoyer = destinataires.slice(0, MAX_PAR_ENVOI);
 
     // Envoi par lots de 100 (API « batch » de Resend), une pause entre deux lots.
     let envoyes = 0;
     const erreurs: string[] = [];
-    for (let i = 0; i < destinataires.length; i += 100) {
-      const lot = destinataires.slice(i, i + 100).map((l) => courriel(l.email, parAdresse.get(l.email)!, l));
+    for (let i = 0; i < aEnvoyer.length; i += 100) {
+      const tranche = aEnvoyer.slice(i, i + 100);
+      const lot = tranche.map((l) => courriel(l.email, parAdresse.get(l.email)!, l));
       const r = await fetch("https://api.resend.com/emails/batch", {
         method: "POST", headers: { Authorization: `Bearer ${cleResend}`, "Content-Type": "application/json" },
         body: JSON.stringify(lot),
       });
-      if (r.ok) envoyes += lot.length;
-      else erreurs.push(`Lot ${i / 100 + 1} : ${(await r.text()).slice(0, 120)}`);
-      if (i + 100 < destinataires.length) await new Promise((ok) => setTimeout(ok, 700));
+      if (r.ok) {
+        envoyes += lot.length;
+        if (revendication) {
+          // Fiches relancées : plus de seconde relance (toutes les fiches de la même adresse).
+          const ids = tranche.flatMap((l) => parAdresse.get(l.email)!.ids);
+          await svc.from("establishments").update({ outreach_sent_at: new Date().toISOString() }).in("id", ids);
+        }
+      } else erreurs.push(`Lot ${i / 100 + 1} : ${(await r.text()).slice(0, 120)}`);
+      if (i + 100 < aEnvoyer.length) await new Promise((ok) => setTimeout(ok, 700));
     }
 
     await svc.from("envois_prospection").insert({
-      envoye_par: u.user.id, filtres: f, sujet, nb_destinataires: destinataires.length, nb_envoyes: envoyes,
+      envoye_par: u.user.id, filtres: { ...f, type: revendication ? "revendication" : "presentation" }, sujet,
+      nb_destinataires: aEnvoyer.length, nb_envoyes: envoyes,
     });
-    return json({ ...resume, envoyes, erreurs: erreurs.slice(0, 5) });
+    return json({ ...resume, envoyes, restants: destinataires.length - aEnvoyer.length, erreurs: erreurs.slice(0, 5) });
   } catch (err) {
     console.error("prospection:", err instanceof Error ? err.message : err);
     return json({ error: "Erreur interne" }, 500);
