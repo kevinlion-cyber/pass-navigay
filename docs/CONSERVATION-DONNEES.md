@@ -26,6 +26,7 @@ Netlify (site), Stripe (paiements), Resend (e-mails), HubSpot (fichier clients p
 | Fichier HubSpot (membres Premium et établissements Pro payants : nom, e-mail, formule, dates) | Relation client | Intérêt légitime (clients) | Tant que la personne a un compte | — | Effacement HubSpot demandé à la suppression du compte (migrations 81, 86) |
 | File d'envoi HubSpot (`hubspot_sync`) | Technique | Intérêt légitime | Lignes d'effacement terminées : **30 jours** | Effacement fait | `pn-purge-conservation` (migration 90) |
 | Événements (publiés par les établissements ou l'admin) | Agenda | Intérêt légitime | **30 jours** après la fin de l'événement (masqués dès la fin) | Fin de l'événement | `purge-evenements` chaque nuit (migration 98) |
+| Événements (publiés par les établissements ou l'admin) | Agenda | Intérêt légitime | **30 jours** après la fin de l'événement (masqués dès la fin) | Fin de l'événement | `purge-evenements` chaque nuit (migration 98) |
 | Compteurs anti-abus (`limites_debit`, empreinte de l'adresse IP, jamais en clair) | Sécurité, protection des services | Intérêt légitime | **24 heures** | Création | `pn_limite` et `pn-purge-conservation` (migration 90) |
 | Jetons de connexion Meta (`oauth_states`) | Technique | Intérêt légitime | **1 jour** | Création | `purge_old_data` |
 | Abonnements aux notifications (`push_subscriptions`) | Notifier les messages | Consentement (autorisation du navigateur) | Jusqu'à la désactivation ou la suppression du compte | — | — |
