@@ -5,7 +5,8 @@ import { supabase } from './supabase';
 // Changer CONSENT_VERSION si le texte change de façon importante : on saura ainsi
 // quelle version chaque membre a acceptée.
 
-export const CONSENT_VERSION = 'v1-2026-11';
+// v1-2026-11 : texte initial. v2-2026-12 : avertissement sur les captures d'écran (analyse d'impact, 09/12/2026).
+export const CONSENT_VERSION = 'v2-2026-12';
 
 // Champs concernés : ils ne sont enregistrés et montrés qu'avec le consentement.
 export const SENSITIVE_FIELDS = ['gender_identity', 'pronouns', 'attracted_to', 'orientation', 'looking_for'] as const;
@@ -15,6 +16,7 @@ export const CONSENT_POINTS = [
   'Les questions qui suivent portent sur ton identité de genre, tes pronoms, ton orientation, qui t’attire et ce que tu recherches. La loi les considère comme des données sensibles.',
   'Elles servent uniquement à enrichir ton profil et à te faire découvrir des membres qui te correspondent sur Pass Navigay. Elles ne sont jamais vendues ni utilisées pour de la publicité.',
   'Seuls les membres Premium peuvent les voir, et seulement celles que tu choisis de rendre visibles. Tu restes libre de ne pas répondre.',
+  'Attention : un membre qui voit ton profil peut toujours en faire une capture d’écran, et nous ne pouvons pas l’en empêcher. Ne rends visible que ce que tu es à l’aise de partager. En cas d’abus, bloque et signale ce membre depuis son profil : nous agissons vite.',
   'Tu peux retirer ton accord à tout moment dans Paramètres : tes réponses sont alors effacées immédiatement.',
 ];
 export const CONSENT_CHECKBOX = 'J’accepte que Pass Navigay enregistre ces informations sensibles pour mon profil, dans les conditions ci-dessus.';

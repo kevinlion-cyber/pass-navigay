@@ -391,3 +391,10 @@ Choix de Kévin : cacher les événements passés et les effacer 30 jours après
 - Site public : déjà filtré (rien à changer). Admin → Événements : passés masqués par défaut, bouton « Afficher les événements passés ». Espace pro → Mes événements : seulement les événements à venir ou en cours.
 - Chaque nuit (4 h 25 UTC, tâche `pn-purge-evenements`) : effacement des événements terminés depuis plus de 30 jours (date de fin, ou de début s'il n'y en a pas) et de leur image, sauf si un événement restant (duplicata) utilise la même image. Les brouillons d'événements publiés gardent leur trace (lien remis à vide).
 - Tests : fonction avec fausse base (mauvais secret refusé ; vieux événements effacés ; événement commencé il y a 40 jours mais terminé il y a 5 jours gardé ; image partagée par un duplicata gardée) ; migration relancée deux fois ; typecheck, lint, build.
+
+### R42 — Consentement aux données sensibles : avertissement sur les captures d'écran (09/12/2026)
+Mesure n°1 du plan d'action de l'analyse d'impact (AIPD). Texte seulement, aucune migration, aucune fonction.
+- `src/lib/consent.ts` : nouveau point dans `CONSENT_POINTS` (un membre peut faire une capture d'écran ; ne rendre visible que ce qu'on est à l'aise de partager ; bloquer et signaler depuis le profil). Affiché avant la case du questionnaire Premium et dans la fenêtre de rattrapage (`SensitiveConsentPrompt`).
+- `CONSENT_VERSION` passe à `v2-2026-12` (format accepté par `give_sensitive_consent`, migration 85) : les nouveaux accords sont enregistrés avec cette version, les anciens gardent `v1-2026-11`.
+- Tests : typecheck, lint, build.
+- Retour arrière : remettre le fichier `src/lib/consent.ts` de la version précédente.
