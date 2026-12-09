@@ -6,7 +6,8 @@
 //   /lieux/:categorie .................... PILIER catégorie (France) — ex. "Restaurants LGBT-friendly en France"
 //   /annuaire/:ville ..................... PILIER ville — "Lieux LGBT-friendly à {Ville}"
 //   /annuaire/:ville/:categorie .......... SATELLITE ville×catégorie — "Meilleurs bars gays à {Ville}"
-//   /establishment/:id ................... LEAF (fiche) : injection meta + JSON-LD LocalBusiness
+//   /establishment/:id ................... LEAF (fiche) : injection meta + JSON-LD LocalBusiness (type précis)
+//   /agenda/:id .......................... ÉVÉNEMENT : injection meta + JSON-LD Event
 //   /sitemap.xml ......................... sitemap dynamique (pages au-dessus du seuil)
 //
 // Maillage : racine → piliers → satellites → fiches, + liens latéraux (frères) et
@@ -358,8 +359,48 @@ async function sitemap(): Promise<Response> {
   // Piliers ville dotés d'un city guide éditorial (indexables même sans lieux) — dédupe.
   const seenCity = new Set([...groupCities(all).keys()].filter((s) => (groupCities(all).get(s)!.rows.length) >= MIN_CITY));
   for (const a of arts.filter((x) => x.type === "city")) { const s = slugify(a.related_city || ""); if (s && !seenCity.has(s)) { urls.push({ loc: `${SITE}/annuaire/${s}`, pr: "0.8" }); seenCity.add(s); } }
+  // Événements à venir (les passés sont masqués sur le site puis effacés après 30 jours).
+  const maintenant = new Date().toISOString();
+  const evs = await sb(`events?select=id&or=${encodeURIComponent(`(event_date.gte."${maintenant}",end_date.gte."${maintenant}")`)}&order=event_date.asc&limit=2000`) as { id: string }[];
+  for (const ev of evs) urls.push({ loc: `${SITE}/agenda/${ev.id}`, pr: "0.6" });
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${u.loc}</loc><priority>${u.pr}</priority></url>`).join("\n")}\n</urlset>`;
   return new Response(xml, { status: 200, headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=3600" } });
+}
+
+// ---------- Type schema.org précis d'une fiche (09/12/2026) ----------
+// Google comprend mieux une fiche déclarée « Bar », « Hôtel »… qu'un simple « LocalBusiness ».
+// Repli sur un type général par catégorie, puis sur LocalBusiness.
+const TYPE_PAR_SOUS_CAT: [RegExp, string][] = [
+  [/^hotel/, "Hotel"], [/^maison d.hotes/, "BedAndBreakfast"], [/^camping/, "Campground"], [/^auberge de jeunesse/, "Hostel"],
+  [/^fast-food/, "FastFoodRestaurant"], [/^(cafe|salon de the)/, "CafeOrCoffeeShop"], [/^boulangerie/, "Bakery"], [/^(restaurant|brunch|traiteur)/, "Restaurant"],
+  [/^club & boite de nuit/, "NightClub"], [/^cabaret/, "EntertainmentBusiness"], [/^(bar|karaoke)/, "BarOrPub"],
+  [/^librairie/, "BookStore"], [/^fleuriste/, "Florist"], [/^bijoux/, "JewelryStore"], [/^chaussures/, "ShoeStore"],
+  [/^(mode|friperie)/, "ClothingStore"], [/^deco/, "HomeGoodsStore"],
+  [/^(spa|massage)/, "DaySpa"], [/^esthetique/, "BeautySalon"], [/^coiffure/, "HairSalon"],
+  [/^musee/, "Museum"], [/^galerie d.art/, "ArtGallery"], [/^theatre/, "PerformingArtsTheater"], [/^cinema$/, "MovieTheater"],
+  [/^salle de sport/, "ExerciseGym"], [/^club sportif/, "SportsClub"],
+  [/^avocat/, "LegalService"],
+];
+const TYPE_PAR_CAT: Record<string, string> = {
+  se_loger: "LodgingBusiness", manger: "FoodEstablishment", soiree: "BarOrPub", shopping: "Store",
+  bien_etre: "HealthAndBeautyBusiness", culture: "EntertainmentBusiness", sport: "SportsActivityLocation",
+  services: "ProfessionalService",
+};
+function typeSchema(category: string, subcategory: string | null): string {
+  const sc = (subcategory || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+  // Fiches « Coquin 18+ » : type général, par discrétion.
+  if (category !== "adulte" && sc) for (const [re, t] of TYPE_PAR_SOUS_CAT) if (re.test(sc)) return t;
+  return TYPE_PAR_CAT[category] || "LocalBusiness";
+}
+
+/** Remplace dans la page du site (index.html) le titre, la description et les balises de partage
+ *  génériques (bloc <!--pn-partage--> … <!--/pn-partage-->) par ceux de la page demandée. */
+function injecter(html: string, title: string, desc: string, head: string): string {
+  return html
+    .replace(/<title>[\s\S]*?<\/title>/, `<title>${esc(title)}</title>`)
+    .replace(/<meta name="description"[^>]*>/, `<meta name="description" content="${esc(desc)}" />`)
+    .replace(/<!--pn-partage-->[\s\S]*?<!--\/pn-partage-->/, "")
+    .replace("</head>", `${head}\n</head>`);
 }
 
 // ---------- LEAF /lieu/:slug (injection meta) ----------
@@ -377,7 +418,7 @@ async function ficheMeta(key: string, byId: boolean, context: any): Promise<Resp
   const canonical = SITE + ficheUrl(e);
   const img = e.banner_url || `${SITE}/logo-pass-navigay.png`;
   const ld: any = {
-    "@context": "https://schema.org", "@type": "LocalBusiness", name: e.name, url: canonical, image: img,
+    "@context": "https://schema.org", "@type": typeSchema(e.category, e.subcategory), name: e.name, url: canonical, image: img,
     address: { "@type": "PostalAddress", streetAddress: e.address || undefined, postalCode: e.postal_code || undefined, addressLocality: e.city, addressCountry: "FR" },
   };
   if (e.latitude && e.longitude) ld.geo = { "@type": "GeoCoordinates", latitude: e.latitude, longitude: e.longitude };
@@ -388,11 +429,57 @@ async function ficheMeta(key: string, byId: boolean, context: any): Promise<Resp
 <meta property="og:url" content="${esc(canonical)}"><meta property="og:image" content="${esc(img)}"><meta property="og:site_name" content="Pass Navigay">
 <meta name="twitter:card" content="summary_large_image"><link rel="canonical" href="${esc(canonical)}">
 <script type="application/ld+json">${jsonForScript(ld)}</script>`;
-  const out = html
-    .replace(/<title>[\s\S]*?<\/title>/, `<title>${esc(title)}</title>`)
-    .replace(/<meta name="description"[^>]*>/, `<meta name="description" content="${esc(desc)}" />`)
-    .replace("</head>", `${head}\n</head>`);
+  const out = injecter(html, title, desc, head);
   return new Response(out, { status: res.status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=600" } });
+}
+
+// ---------- ÉVÉNEMENT /agenda/:id (injection meta + JSON-LD Event, 09/12/2026) ----------
+// Permet aux événements d'apparaître dans le bloc « Événements » des recherches Google.
+interface Ev {
+  id: string; title: string; description: string | null; event_date: string; end_date: string | null;
+  address: string | null; custom_city: string | null; price: number | null; is_free: boolean | null;
+  image_url: string | null; ticket_url: string | null;
+  establishment: { id: string; slug: string | null; name: string; city: string; address: string | null; postal_code: string | null } | null;
+}
+const EV_FIELDS = "id,title,description,event_date,end_date,address,custom_city,price,is_free,image_url,ticket_url,establishment:establishments(id,slug,name,city,address,postal_code)";
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const jourFr = (iso: string) => new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", weekday: "long", day: "numeric", month: "long" }).format(new Date(iso));
+
+async function evenementMeta(id: string, context: any): Promise<Response> {
+  if (!UUID.test(id)) return context.next();
+  const rows = await sb(`events?id=eq.${id}&select=${encodeURIComponent(EV_FIELDS)}&limit=1`) as Ev[];
+  const ev = rows[0];
+  if (!ev || !ev.event_date) return context.next();
+  const res = await context.next();
+  const html = await res.text();
+  const lieu = ev.establishment;
+  const ville = lieu?.city || ev.custom_city || "";
+  const title = `${ev.title} — ${jourFr(ev.event_date)}${ville ? ` à ${ville}` : ""} | Pass Navigay`;
+  const desc = ev.description ? snippet(ev.description) : `${ev.title}${lieu ? ` chez ${lieu.name}` : ""}${ville ? ` à ${ville}` : ""}, le ${jourFr(ev.event_date)}. Infos et accès sur Pass Navigay.`;
+  const canonical = `${SITE}/agenda/${ev.id}`;
+  const img = ev.image_url || `${SITE}/icon-512.png`;
+  const ld: any = {
+    "@context": "https://schema.org", "@type": "Event", name: ev.title, url: canonical,
+    startDate: ev.event_date,
+    eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
+    eventStatus: "https://schema.org/EventScheduled",
+    location: {
+      "@type": "Place", name: lieu?.name || ville || "Lieu communiqué sur Pass Navigay",
+      address: { "@type": "PostalAddress", streetAddress: (ev.address || lieu?.address) || undefined, postalCode: lieu?.postal_code || undefined, addressLocality: ville || undefined, addressCountry: "FR" },
+    },
+    image: [img],
+    organizer: lieu ? { "@type": "Organization", name: lieu.name, url: SITE + ficheUrl(lieu) } : { "@type": "Organization", name: "Pass Navigay", url: SITE },
+  };
+  if (ev.end_date) ld.endDate = ev.end_date;
+  if (ev.description) ld.description = snippet(ev.description, 300);
+  if (ev.is_free) { ld.isAccessibleForFree = true; ld.offers = { "@type": "Offer", price: 0, priceCurrency: "EUR", url: ev.ticket_url || canonical, availability: "https://schema.org/InStock" }; }
+  else if (ev.price && ev.price > 0) ld.offers = { "@type": "Offer", price: ev.price, priceCurrency: "EUR", url: ev.ticket_url || canonical, availability: "https://schema.org/InStock" };
+  const head = `<meta property="og:type" content="website">
+<meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}">
+<meta property="og:url" content="${esc(canonical)}"><meta property="og:image" content="${esc(img)}"><meta property="og:site_name" content="Pass Navigay">
+<meta name="twitter:card" content="summary_large_image"><link rel="canonical" href="${esc(canonical)}">
+<script type="application/ld+json">${jsonForScript(ld)}</script>`;
+  return new Response(injecter(html, title, desc, head), { status: res.status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=600" } });
 }
 
 export default async (request: Request, context: any) => {
@@ -407,6 +494,11 @@ export default async (request: Request, context: any) => {
       const parts = pathname.replace(/^\/annuaire\//, "").replace(/\/$/, "").split("/");
       if (!parts[0]) return await renderIndex();
       return await renderHub(parts[0], parts[1] || null);
+    }
+    if (pathname.startsWith("/agenda/")) {
+      const id = pathname.split("/")[2] || "";
+      if (!id) return context.next();
+      return await evenementMeta(id, context);
     }
     if (pathname.startsWith("/lieu/")) {
       const slug = pathname.split("/")[2] || "";

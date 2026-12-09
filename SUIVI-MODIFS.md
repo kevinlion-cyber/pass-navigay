@@ -406,3 +406,12 @@ Aucune migration, aucune fonction. Aucun changement visible, sauf un fond gris a
 - Mesure (fichiers compressés) : avant, un seul fichier de départ de 134 Ko ; après, 33 Ko de code du site + 60 Ko React + 34 Ko Supabase (127 Ko au premier passage, environ 33 Ko seulement après une mise en ligne pour un visiteur déjà venu) ; la carte (8 Ko) arrive en parallèle.
 - Tests : typecheck, lint, build ; page d'accueil sur mobile et ordinateur avec le serveur de test (liste affichée, carte à sa place, aucune erreur dans la console).
 - Retour arrière : remettre `vite.config.ts` et `src/pages/Explore.tsx` de la version précédente.
+
+### R44 — Référencement : événements, page d'accueil, type précis des fiches (09/12/2026)
+Aucune migration, aucune fonction Supabase. Fonction Netlify `seo` (edge) et `index.html`.
+- **Événements** : nouvelle route edge `/agenda/*` (`netlify.toml`) → `evenementMeta()` injecte titre, description, balises de partage, adresse canonique et JSON-LD `Event` (dates, lieu, organisateur, tarif / gratuit, billetterie) pour le bloc « Événements » de Google. Identifiant non conforme (pas un uuid) = page normale. Les événements à venir sont ajoutés au `sitemap.xml` (requête `or=(event_date.gte…,end_date.gte…)`).
+- **Fiches** : `@type` schema.org précis selon la sous-catégorie (`typeSchema()` : BarOrPub, NightClub, Restaurant, Hotel, DaySpa, Museum…), repli par catégorie puis `LocalBusiness` ; type général pour les fiches Coquin 18+.
+- **Page d'accueil** (`index.html`) : description avec accents, titre, balises de partage génériques (bloc `<!--pn-partage-->`, retiré par `injecter()` sur les fiches et les événements pour éviter les doublons), JSON-LD `Organization` + `WebSite`. Pas d'adresse canonique dans `index.html` (elle s'appliquerait à toutes les pages).
+- Pas de date de mise à jour (`lastmod`) dans le plan du site : la table `establishments` n'a pas de colonne `updated_at`.
+- Tests : `deno check` ; fonction exécutée localement avec des données factices (événement, fiche, identifiant invalide, sitemap ; nom contenant `</script>` bien neutralisé) ; build.
+- Retour arrière : remettre `netlify/edge-functions/seo.ts`, `netlify.toml` et `index.html` de la version précédente.
