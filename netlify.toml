@@ -9,7 +9,7 @@
 # quand rien n'a changé en dehors de ces dossiers. Si la comparaison est impossible
 # (premier déploiement, même version, redéploiement manuel…), le site est construit normalement.
 [build]
-  ignore = "[ -n \"$CACHED_COMMIT_REF\" ] && [ \"$CACHED_COMMIT_REF\" != \"$COMMIT_REF\" ] && git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- . ':(exclude)supabase' ':(exclude)*.md' ':(exclude).github'"
+  ignore = "[ -n \"$CACHED_COMMIT_REF\" ] && [ \"$CACHED_COMMIT_REF\" != \"$COMMIT_REF\" ] && git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- . ':(exclude)supabase' ':(exclude)*.md' ':(exclude).github' ':(exclude)tests' ':(exclude)playwright.config.ts'"
 
 [[edge_functions]]
   path = "/sitemap.xml"

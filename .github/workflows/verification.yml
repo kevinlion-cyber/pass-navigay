@@ -4,6 +4,7 @@
 # Gratuit (dépôt public). Aucun secret utilisé : rien n'est publié ni déployé ici.
 # 29/11/2026 (rapport d'audit, section 7) : ajout de la recherche de failles connues dans
 # les dépendances du site et d'un détecteur de mots de passe / clés glissés dans le code.
+# 09/12/2026 : ajout des tests des parcours clés dans un vrai navigateur (tests/parcours).
 name: Vérification
 
 on:
@@ -41,6 +42,33 @@ jobs:
         run: npm audit --omit=dev --audit-level=high
       - name: Failles connues dans les outils de développement (pour information)
         run: npm audit --audit-level=critical || true
+
+  parcours:
+    name: Parcours clés (navigateur)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Installation
+        run: npm ci
+      - name: Navigateur de test
+        run: npx playwright install --with-deps chromium
+      # Ouvre le site dans un vrai navigateur (mobile et ordinateur) avec un faux Supabase :
+      # accueil, fiche, promotions, membres, administration, page partenaires, CGU.
+      # Vérifie aussi des règles de sécurité (un visiteur ne lit jamais les profils, etc.).
+      - name: Parcours clés
+        run: npm run test:parcours
+      - name: Rapport en cas d'échec
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapport-parcours
+          path: playwright-report/
+          retention-days: 7
 
   secrets:
     name: Aucun mot de passe ni clé dans le code

@@ -574,7 +574,8 @@ Rapport d'audit complet : document « Audit initial PassNavigay » (Claude Docs)
   la table `favorites`. Comptage pour la page Membres via `member_favorites_counts(uuid[])` (nombres seuls,
   100 ids max, membres connectés). La page Membres charge 30 profils à la fois, filtrés par la base, et rien
   pour un visiteur ou un membre gratuit (seulement le total).
-* **Contrôle automatique** : `.github/workflows/verification.yml` (types, ESLint erreurs, construction) sur
+* **Contrôle automatique** : `.github/workflows/verification.yml` (types, ESLint erreurs, construction, et depuis le
+  09/12/2026 parcours clés dans un navigateur : `npm run test:parcours`, `tests/parcours/`, faux Supabase) sur
   chaque pull request. Ne pas fusionner une demande marquée d'une croix rouge.
 
 * **Comptes inactifs** (migration 78, 27/11/2026) : suppression après 3 ans sans visite, e-mail 30 jours avant

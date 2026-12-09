@@ -1,0 +1,112 @@
+import { test, expect, type Page } from '@playwright/test';
+import { brancher } from './faux-supabase';
+
+// Parcours clés de Pass Navigay (09/12/2026), joués à chaque demande de modification sur GitHub.
+// Chaque test ouvre le vrai site (construit pour l'occasion) dans un vrai navigateur, avec un
+// faux Supabase (faux-supabase.ts) : aucune donnée réelle n'est lue ni modifiée.
+// Un test qui échoue = une croix rouge sur la demande : ne pas fusionner.
+
+/** Erreurs JavaScript de la page : un test échoue si le site « plante ». */
+function surveillerErreurs(page: Page): string[] {
+  const erreurs: string[] = [];
+  page.on('pageerror', (e) => erreurs.push(e.message));
+  return erreurs;
+}
+
+test.describe('Visiteur sans compte', () => {
+  test("l'accueil affiche les lieux sans lire les profils des membres", async ({ page }) => {
+    const erreurs = surveillerErreurs(page);
+    const journal = await brancher(page, 'visiteur');
+    await page.goto('/');
+    await expect(page.getByText('Bar Arc-en-ciel').first()).toBeVisible();
+    await expect(page.getByText('Brunch des Copains').first()).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    expect(journal.interdits).toEqual([]);
+    expect(erreurs).toEqual([]);
+  });
+
+  test("la fiche d'un lieu s'ouvre", async ({ page }) => {
+    const erreurs = surveillerErreurs(page);
+    const journal = await brancher(page, 'visiteur');
+    await page.goto('/lieu/bar-arc-en-ciel');
+    await expect(page.getByRole('heading', { name: 'Bar Arc-en-ciel' }).first()).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    expect(journal.interdits).toEqual([]);
+    expect(erreurs).toEqual([]);
+  });
+
+  test('une promotion est visible mais son utilisation est réservée aux Premium', async ({ page }) => {
+    const erreurs = surveillerErreurs(page);
+    const journal = await brancher(page, 'visiteur');
+    await page.goto('/promotions/11111111-1111-4111-8111-111111111111');
+    await expect(page.getByText('-20 % sur les cocktails').first()).toBeVisible();
+    await expect(page.getByText(/réservée aux membres Premium/).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Utiliser cette promotion' })).toHaveCount(0);
+    await page.waitForLoadState('networkidle');
+    expect(journal.interdits).toEqual([]);
+    expect(erreurs).toEqual([]);
+  });
+
+  test("l'administration renvoie vers la connexion", async ({ page }) => {
+    await brancher(page, 'visiteur');
+    await page.goto('/admin');
+    await expect(page).toHaveURL(/\/connexion/);
+  });
+
+  test("la page des partenaires s'affiche et ne parle pas que de Montpellier", async ({ page }) => {
+    const erreurs = surveillerErreurs(page);
+    await brancher(page, 'visiteur');
+    await page.goto('/pros');
+    await expect(page.getByText('Navigay').first()).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    // Règle du projet : la page partenaires couvre toute la France, sans citer Montpellier.
+    await expect(page.locator('body')).not.toContainText('Montpellier');
+    expect(erreurs).toEqual([]);
+  });
+
+  test("les conditions générales d'utilisation s'affichent", async ({ page }) => {
+    const erreurs = surveillerErreurs(page);
+    await brancher(page, 'visiteur');
+    await page.goto('/legal/cgu');
+    await expect(page.getByRole('heading', { name: /Conditions générales/ }).first()).toBeVisible();
+    expect(erreurs).toEqual([]);
+  });
+});
+
+test.describe('Membre gratuit', () => {
+  test('la liste des membres est réservée aux Premium', async ({ page }) => {
+    const erreurs = surveillerErreurs(page);
+    const journal = await brancher(page, 'gratuit');
+    await page.goto('/membres');
+    await expect(page.getByText('Réservé aux membres Premium').first()).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    expect(journal.interdits).toEqual([]);
+    expect(erreurs).toEqual([]);
+  });
+
+  test("l'administration est refusée", async ({ page }) => {
+    await brancher(page, 'gratuit');
+    await page.goto('/admin');
+    await expect(page.getByRole('heading', { name: 'Accès réservé' })).toBeVisible();
+  });
+});
+
+test.describe('Membre Premium', () => {
+  test('peut utiliser une promotion', async ({ page }) => {
+    const erreurs = surveillerErreurs(page);
+    await brancher(page, 'premium');
+    await page.goto('/promotions/11111111-1111-4111-8111-111111111111');
+    await expect(page.getByText('-20 % sur les cocktails').first()).toBeVisible();
+    await expect(page.getByRole('button', { name: /Utiliser cette promotion/ })).toBeVisible();
+    expect(erreurs).toEqual([]);
+  });
+});
+
+test.describe('Administrateur', () => {
+  test("la double authentification est exigée avant d'entrer", async ({ page }) => {
+    await brancher(page, 'admin');
+    await page.goto('/admin');
+    await expect(page.getByRole('heading', { name: 'Double authentification' })).toBeVisible();
+    await expect(page.getByText('Tableau de bord')).toHaveCount(0);
+  });
+});
