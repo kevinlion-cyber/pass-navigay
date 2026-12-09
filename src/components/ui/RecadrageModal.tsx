@@ -134,7 +134,7 @@ export default function RecadrageModal({
       >
         <div className="flex items-center justify-between px-5 py-4 shrink-0" style={{ background: '#14141e', borderBottom: '1px solid #1e1e2e' }}>
           <h3 className="text-[15px] font-semibold text-white">{titre}</h3>
-          <button onClick={onAnnuler} aria-label="Fermer" className="p-1 text-[#606070] hover:text-white transition-colors">
+          <button type="button" onClick={onAnnuler} aria-label="Fermer" className="p-1 text-[#606070] hover:text-white transition-colors">
             <X size={20} />
           </button>
         </div>

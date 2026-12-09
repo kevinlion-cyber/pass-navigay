@@ -46,10 +46,11 @@ export default function ConfirmModal({ open, title, message, confirmLabel = 'Con
         )}
 
         <div className="flex gap-3">
-          <button onClick={onCancel} disabled={loading} className="flex-1 btn-ghost py-2.5 text-sm">
+          <button type="button" onClick={onCancel} disabled={loading} className="flex-1 btn-ghost py-2.5 text-sm">
             Annuler
           </button>
           <button
+            type="button"
             onClick={onConfirm}
             disabled={loading || !canConfirm}
             className="flex-1 bg-alert text-white px-4 py-2.5 rounded-input text-sm font-medium hover:opacity-90 transition-opacity disabled:opacity-40 disabled:cursor-not-allowed"
