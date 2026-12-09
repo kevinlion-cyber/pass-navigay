@@ -374,3 +374,8 @@ Demande de Kévin (exemple : fiche Velours d'âme). Migration `97_bon_a_savoir_p
 - `normaliserEquipements()` garde désormais les infos personnalisées (avant : seules celles de la liste, le reste était effacé à l'enregistrement). L'import de fiche (`fiche.json`) n'accepte toujours que la liste.
 - Base (migration 97) : déclencheur `trg_bon_a_savoir_sur` qui nettoie `establishments.amenities` (textes seulement, caractères invisibles retirés, 40 caractères, sans doublon, 40 infos au plus). Le texte est affiché par React (jamais interprété comme du HTML).
 - Tests : migration sur base locale (lancée deux fois ; nettoyage d'espaces, doublons, nombre, texte trop long, retour à la ligne, valeur non texte ; fiches existantes inchangées : 0 à nettoyer) ; logique de `normaliserEquipements` ; typecheck, lint, build. Non testé dans le navigateur.
+
+### R39 — Politique de sécurité du contenu rendue active (09/12/2026)
+- `netlify.toml` : la politique complète testée en « rapport seulement » depuis le 29/11 (lot 6) devient active (`Content-Security-Policy`), avec `frame-ancestors 'none'`, `object-src 'none'`, `base-uri 'self'` conservés.
+- Vérifications : sur la version de test du 29/11, seule la barre d'outils Netlify des versions de test était signalée (absente du vrai site) ; depuis, aucun nouveau service externe chargé par le site (les ajouts concernent des liens Instagram / Facebook / réservation, qui ne sont pas concernés). Vérification dans la console du vrai site non faite (navigateur intégré indisponible ce jour-là).
+- Retour arrière : remettre la ligne en `Content-Security-Policy-Report-Only` et rétablir `Content-Security-Policy = "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"`.
