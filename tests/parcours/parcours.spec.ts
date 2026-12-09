@@ -73,6 +73,20 @@ test.describe('Visiteur sans compte', () => {
   });
 });
 
+test.describe('Désinscription des e-mails aux établissements', () => {
+  test('un lien valide désinscrit', async ({ page }) => {
+    await brancher(page, 'visiteur');
+    await page.goto(`/desinscription?h=${'a'.repeat(64)}&t=${'b'.repeat(64)}`);
+    await expect(page.getByRole('heading', { name: 'Vous êtes désinscrit' })).toBeVisible();
+  });
+
+  test('un lien abîmé est refusé', async ({ page }) => {
+    await brancher(page, 'visiteur');
+    await page.goto(`/desinscription?h=${'a'.repeat(64)}&t=${'c'.repeat(64)}`);
+    await expect(page.getByRole('heading', { name: 'Lien non reconnu' })).toBeVisible();
+  });
+});
+
 test.describe('Membre gratuit', () => {
   test('la liste des membres est réservée aux Premium', async ({ page }) => {
     const erreurs = surveillerErreurs(page);
@@ -108,5 +122,15 @@ test.describe('Administrateur', () => {
     await page.goto('/admin');
     await expect(page.getByRole('heading', { name: 'Double authentification' })).toBeVisible();
     await expect(page.getByText('Tableau de bord')).toHaveCount(0);
+  });
+
+  test('le module d\'e-mails aux établissements calcule les destinataires', async ({ page }) => {
+    const erreurs = surveillerErreurs(page);
+    const journal = await brancher(page, 'admin', { doubleAuth: true });
+    await page.goto('/admin/partenaires');
+    await expect(page.getByRole('heading', { name: 'E-mail aux établissements' })).toBeVisible();
+    await expect(page.getByText('8 destinataires', { exact: false })).toBeVisible();
+    expect(journal.appels.some((a) => a.startsWith('prospection') && a.includes('"mode":"count"'))).toBe(true);
+    expect(erreurs).toEqual([]);
   });
 });
