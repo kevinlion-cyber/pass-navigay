@@ -641,6 +641,11 @@ Rapport d'audit complet : document « Audit initial PassNavigay » (Claude Docs)
   « Afficher les événements passés ») ; effacés avec leur image 30 jours après leur fin par la fonction autonome
   `purge-evenements` (**JWT désactivé**, secret Vault `pn_purge_evenements`, tâche `pn-purge-evenements` 4 h 25 UTC).
   Une image partagée par un événement dupliqué encore présent n'est pas effacée.
+* **E-mails aux établissements** (migration 99, 09/12/2026) : Admin → Partenaires, fonction autonome `prospection`
+  (JWT activé, admin aal2) ; cible statut / catégorie / sous-catégorie / ville ; chaque e-mail porte l'identité d'IDKL et
+  le lien `/desinscription` (jeton HMAC, secret Vault `pn_desinscription`) ; liste `desinscriptions_emails` = empreintes
+  sha256, jamais l'adresse ; respectée aussi par la relance « Revendiquez votre page ». Pas de pixel de suivi. Tout nouvel
+  envoi commercial doit passer par ce mécanisme (CNIL : identité de l'expéditeur + opposition simple).
 * **Recherche** : `src/lib/recherche.ts` (`motifRecherche`) pour tout filtre `or(...)` construit avec un texte tapé.
 * **Correctifs du test d'intrusion** (migration 95, 02/12/2026) : site web d'une fiche limité à http(s) par la base
   (`pn_site_web_sur`, « www.site.fr » complété en https://) et jamais affiché autrement (`src/lib/liens.ts` :
@@ -653,7 +658,7 @@ Rapport d'audit complet : document « Audit initial PassNavigay » (Claude Docs)
   (`pn_lien_sur`, `pn_liens_fiche_surs` : http(s) seulement, domaine Instagram / Facebook imposé) et par
   `normaliserLien` (`src/lib/liens.ts`, « @compte » accepté). Bloc 2 de la migration 85 relancé dans la 96.
 
-Tâches planifiées (pg_cron) : `pn-expire-offres` (3 h 15 UTC), `pn-purge-rgpd` (3 h 45 UTC), `pn-purge-avis-supprimes` (3 h 50 UTC), `pn-purge-acceptations` (3 h 55 UTC), `pn-purge-conservation` (3 h 58 UTC), `pn-hubspot` (toutes les 10 min, si besoin), `pn-purge-signalements-avis` (3 h 52 UTC), `pn-rappel-renouvellement` (8 h 20 UTC), `pn-purge-rappels-renouvellement` (le 1er du mois, 4 h 40 UTC), `pn-purge-evenements` (4 h 25 UTC).
+Tâches planifiées (pg_cron) : `pn-expire-offres` (3 h 15 UTC), `pn-purge-rgpd` (3 h 45 UTC), `pn-purge-avis-supprimes` (3 h 50 UTC), `pn-purge-acceptations` (3 h 55 UTC), `pn-purge-conservation` (3 h 58 UTC), `pn-hubspot` (toutes les 10 min, si besoin), `pn-purge-signalements-avis` (3 h 52 UTC), `pn-rappel-renouvellement` (8 h 20 UTC), `pn-purge-rappels-renouvellement` (le 1er du mois, 4 h 40 UTC), `pn-purge-evenements` (4 h 25 UTC), `pn-purge-envois-prospection` (le 1er du mois, 4 h 45 UTC).
 
 Restent à traiter : relecture juridique de la politique de confidentialité et des conditions de vente,
 analyse d'impact (AIPD) et registre des traitements,

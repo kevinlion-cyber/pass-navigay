@@ -35,7 +35,7 @@ const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64url')
 /** Session de connexion factice, rangée là où la bibliothèque Supabase la cherche. */
 function session(aal: 'aal1' | 'aal2') {
   const exp = Math.floor(Date.now() / 1000) + 3600;
-  const jeton = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: 'u1', exp, aal, role: 'authenticated', aud: 'authenticated' })}.signature-de-test`;
+  const jeton = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: 'u1', exp, aal, role: 'authenticated', aud: 'authenticated' })}.c2lnbmF0dXJl`;
   return { access_token: jeton, refresh_token: 'r', token_type: 'bearer', expires_in: 3600, expires_at: exp, user: utilisateur() };
 }
 function utilisateur() {
@@ -53,7 +53,7 @@ function profil(type: Profil) {
 export interface Journal { interdits: string[]; appels: string[] }
 
 /** Branche le faux Supabase sur la page et renvoie le journal des appels. */
-export async function brancher(page: Page, type: Profil): Promise<Journal> {
+export async function brancher(page: Page, type: Profil, options: { doubleAuth?: boolean } = {}): Promise<Journal> {
   const journal: Journal = { interdits: [], appels: [] };
 
   await page.addInitScript(([cle, sess]) => {
@@ -61,7 +61,7 @@ export async function brancher(page: Page, type: Profil): Promise<Journal> {
       localStorage.setItem('pn_analytics_consent', 'denied');
       if (sess) localStorage.setItem(cle as string, JSON.stringify(sess));
     } catch { /* stockage indisponible */ }
-  }, ['sb-127-auth-token', type === 'visiteur' ? null : session('aal1')] as const);
+  }, ['sb-127-auth-token', type === 'visiteur' ? null : session(options.doubleAuth ? 'aal2' : 'aal1')] as const);
 
   await page.route(`${SUPABASE}/**`, async (route: Route) => {
     const req = route.request();
@@ -109,6 +109,14 @@ export async function brancher(page: Page, type: Profil): Promise<Journal> {
       // Textes légaux : un contenu court suffit pour vérifier que la page les affiche.
       if (cle.startsWith('legal_') && cle !== 'legal_custom_pages') return liste([{ key: cle, value: '# Conditions générales d’utilisation\n\nTexte de test.' }]);
       return liste([]);
+    }
+    if (chemin.endsWith('/rpc/desinscrire_email')) {
+      const corps = req.postDataJSON() as { p_empreinte?: string; p_jeton?: string } | null;
+      return repondre(corps?.p_jeton === 'b'.repeat(64));
+    }
+    if (chemin.endsWith('/functions/v1/prospection')) {
+      journal.appels.push(`prospection ${JSON.stringify(req.postDataJSON())}`);
+      return repondre({ fiches: 12, adresses: 9, desinscrits: 1, destinataires: 8 });
     }
     if (chemin.endsWith('/rpc/nombre_membres')) return repondre(123);
     if (chemin.endsWith('/rpc/pseudo_disponible')) return repondre(true);

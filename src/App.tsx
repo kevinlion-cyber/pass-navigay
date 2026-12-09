@@ -10,6 +10,7 @@ import AppLayout from './components/layout/AppLayout';
 import WelcomeModal from './components/WelcomeModal';
 const Survey = lazyAvecRelance(() => import('./pages/Survey'));
 const Revendiquer = lazyAvecRelance(() => import('./pages/Revendiquer'));
+const Desinscription = lazyAvecRelance(() => import('./pages/Desinscription'));
 import Explore from './pages/Explore';
 import { prechargerPagesCourantes } from './lib/prechargement';
 // Pages courantes de l'appli (27/11/2026) : elles ne sont plus dans le premier
@@ -144,6 +145,8 @@ export default function App() {
               <Route path="/questionnaire" element={<Survey />} />
               <Route path="/questionnaire-pass-navigay" element={<LegacyRedirect to="/questionnaire" />} />
               <Route path="/revendiquer/:id" element={<Revendiquer />} />
+              {/* Lien « Ne plus recevoir nos e-mails » des e-mails aux établissements (migration 99). */}
+              <Route path="/desinscription" element={<Desinscription />} />
 
               {/*
                 Anciennes adresses anglaises : conservées en redirection pour ne
