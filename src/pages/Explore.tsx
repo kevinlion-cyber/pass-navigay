@@ -15,7 +15,10 @@ import InscriptionGateModal from '../components/ui/InscriptionGateModal';
 import { FICHES_GRATUITES, ouvrirFicheGratuite } from '../lib/fichesGratuites';
 import { useEcranLarge } from '../lib/useEcranLarge';
 import FeaturedEvents from '../components/explore/FeaturedEvents';
-import MapView from '../components/explore/MapView';
+// Carte chargée à part (Google Maps + regroupement des repères, ~45 Ko compressés) : la liste
+// des lieux s'affiche sans attendre ce morceau (premier chargement plus rapide, surtout sur mobile).
+const MapView = lazyAvecRelance(() => import('../components/explore/MapView'));
+const carteEnAttente = <div className="w-full h-full rounded-card bg-light-secondary dark:bg-dark-surface animate-pulse" aria-hidden="true" />;
 import DisclaimerModal from '../components/ui/DisclaimerModal';
 import LoadingSpinner from '../components/ui/LoadingSpinner';
 import { lazyAvecRelance } from '../lib/lazyAvecRelance';
@@ -623,7 +626,7 @@ export default function Explore() {
       <div className="hidden lg:flex flex-1 min-h-0 gap-0">
         <div className="shrink-0 h-full" style={{ width: '55%' }}>
           <div className="h-full px-2 pb-2">
-            <MapView
+            <Suspense fallback={carteEnAttente}><MapView
               establishments={establishments}
               userLocation={userLocation}
               onBoundsChange={handleBoundsChange}
@@ -635,7 +638,7 @@ export default function Explore() {
               category={selectedCategory}
               subcategories={selectedSubcategories}
               selectedId={selectedPinId} highlightId={hoveredId}
-            />
+            /></Suspense>
           </div>
         </div>
 
@@ -650,7 +653,7 @@ export default function Explore() {
       ) : (
       <div className="lg:hidden flex flex-col shrink-0">
         <div className="shrink-0 overflow-hidden border-b border-light-border dark:border-dark-border" style={{ height: '30dvh' }}>
-          <MapView
+          <Suspense fallback={carteEnAttente}><MapView
             establishments={establishments}
             userLocation={userLocation}
             onBoundsChange={handleBoundsChange}
@@ -663,7 +666,7 @@ export default function Explore() {
             subcategories={selectedSubcategories}
             selectedId={selectedPinId} highlightId={hoveredId}
             hauteurMin={0}
-          />
+          /></Suspense>
         </div>
 
         <div className="space-y-4 p-4">

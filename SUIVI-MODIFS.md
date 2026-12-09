@@ -398,3 +398,11 @@ Mesure n°1 du plan d'action de l'analyse d'impact (AIPD). Texte seulement, aucu
 - `CONSENT_VERSION` passe à `v2-2026-12` (format accepté par `give_sensitive_consent`, migration 85) : les nouveaux accords sont enregistrés avec cette version, les anciens gardent `v1-2026-11`.
 - Tests : typecheck, lint, build.
 - Retour arrière : remettre le fichier `src/lib/consent.ts` de la version précédente.
+
+### R43 — Premier chargement plus léger (09/12/2026)
+Aucune migration, aucune fonction. Aucun changement visible, sauf un fond gris animé pendant le chargement de la carte.
+- `src/pages/Explore.tsx` : la carte (`MapView`, Google Maps + regroupement des repères) est chargée à part (`lazyAvecRelance`), avec un emplacement gris de même taille en attendant : la liste des lieux s'affiche sans attendre la carte.
+- `vite.config.ts` : `manualChunks` range React / React Router (`socle-react`) et Supabase (`socle-supabase`) dans des fichiers séparés. Ils changent rarement : les navigateurs les gardent d'une mise en ligne à l'autre et ne retéléchargent que le code du site.
+- Mesure (fichiers compressés) : avant, un seul fichier de départ de 134 Ko ; après, 33 Ko de code du site + 60 Ko React + 34 Ko Supabase (127 Ko au premier passage, environ 33 Ko seulement après une mise en ligne pour un visiteur déjà venu) ; la carte (8 Ko) arrive en parallèle.
+- Tests : typecheck, lint, build ; page d'accueil sur mobile et ordinateur avec le serveur de test (liste affichée, carte à sa place, aucune erreur dans la console).
+- Retour arrière : remettre `vite.config.ts` et `src/pages/Explore.tsx` de la version précédente.
