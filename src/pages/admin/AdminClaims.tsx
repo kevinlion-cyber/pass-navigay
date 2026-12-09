@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { BadgeCheck, Check, X, ExternalLink, MapPin, RefreshCw, Loader2, Search, Mail } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { Link } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 import ConfirmModal from '../../components/admin/ConfirmModal';
@@ -27,20 +28,19 @@ export default function AdminClaims() {
   const [busy, setBusy] = useState(false);
   const [rejectTarget, setRejectTarget] = useState<Claim | null>(null);
   const [stats, setStats] = useState<{ total: number; with_site: number; with_email: number; sendable: number; need_discovery: number } | null>(null);
-  const [outreachBusy, setOutreachBusy] = useState<'' | 'discover' | 'send'>('');
+  const [outreachBusy, setOutreachBusy] = useState<'' | 'discover'>('');
 
   const loadStats = async () => {
     const { data } = await supabase.functions.invoke('pros-outreach', { body: { mode: 'stats' } });
     if (data && !data.error) setStats(data);
   };
-  const runOutreach = async (mode: 'discover' | 'send') => {
+  const runOutreach = async (mode: 'discover') => {
     setOutreachBusy(mode);
     try {
       const { data, error } = await supabase.functions.invoke('pros-outreach', { body: { mode, limit: 30 } });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
-      if (mode === 'discover') toast.success(`${data.found} email(s) trouvé(s) sur ${data.scanned} sites`);
-      else toast.success(`${data.sent} relance(s) envoyée(s)`);
+      toast.success(`${data.found} email(s) trouvé(s) sur ${data.scanned} sites`);
       loadStats();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Erreur');
@@ -124,14 +124,14 @@ export default function AdminClaims() {
             </span>
           )}
         </div>
-        <p className="text-xs text-gray-500">On récupère l'email de contact sur le site web des établissements, puis on leur envoie l'invitation à revendiquer leur page (par lot, tu déclenches).</p>
+        <p className="text-xs text-gray-500">On récupère l'email de contact sur le site web des établissements (par lot de 30). L'invitation à revendiquer leur page s'envoie ensuite depuis Admin → Partenaires, avec l'identité d'IDKL et un lien de désinscription.</p>
         <div className="flex items-center gap-2 flex-wrap">
           <button onClick={() => runOutreach('discover')} disabled={!!outreachBusy} className="text-sm flex items-center gap-1.5 py-2 px-4 border border-light-border dark:border-dark-border rounded-input text-gray-700 dark:text-gray-300 hover:border-primary disabled:opacity-60">
             {outreachBusy === 'discover' ? <Loader2 size={15} className="animate-spin" /> : <Search size={15} />} Découvrir les emails{stats?.need_discovery ? ` (${stats.need_discovery})` : ''}
           </button>
-          <button onClick={() => runOutreach('send')} disabled={!!outreachBusy || !stats?.sendable} className="btn-primary text-sm flex items-center gap-1.5 py-2 px-4 disabled:opacity-50">
-            {outreachBusy === 'send' ? <Loader2 size={15} className="animate-spin" /> : <Mail size={15} />} Envoyer la relance{stats?.sendable ? ` (${stats.sendable})` : ''}
-          </button>
+          <Link to="/admin/partenaires?type=revendication" className="btn-primary text-sm flex items-center gap-1.5 py-2 px-4">
+            <Mail size={15} /> Écrire aux fiches non revendiquées{stats?.sendable ? ` (${stats.sendable})` : ''}
+          </Link>
         </div>
       </div>
 

@@ -116,7 +116,7 @@ export async function brancher(page: Page, type: Profil, options: { doubleAuth?:
     }
     if (chemin.endsWith('/functions/v1/prospection')) {
       journal.appels.push(`prospection ${JSON.stringify(req.postDataJSON())}`);
-      return repondre({ fiches: 12, adresses: 9, desinscrits: 1, destinataires: 8 });
+      return repondre({ fiches: 12, adresses: 9, desinscrits: 1, destinataires: 8, max_par_envoi: 60, a_envoyer: 8 });
     }
     if (chemin.endsWith('/rpc/nombre_membres')) return repondre(123);
     if (chemin.endsWith('/rpc/pseudo_disponible')) return repondre(true);
