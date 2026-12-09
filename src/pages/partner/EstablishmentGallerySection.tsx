@@ -55,8 +55,16 @@ export default function EstablishmentGallerySection({ establishmentId, pendingPh
     if (!deleteTarget) return;
     setDeleting(true);
     try {
-      const { error } = await supabase.from('establishment_photos').delete().eq('id', deleteTarget.id);
-      if (error) throw new Error('Cette photo n\'a pas pu être supprimée. Réessayez dans un instant.');
+      // .select() : on vérifie qu'une ligne a VRAIMENT été supprimée. Sans cela, un refus des
+      // règles d'accès passait en silence et le message « Photo supprimée » s'affichait quand même.
+      const { data: supprimees, error } = await supabase.from('establishment_photos').delete().eq('id', deleteTarget.id).select('id');
+      if (error || !supprimees?.length) throw new Error('Cette photo n\'a pas pu être supprimée. Réessayez dans un instant.');
+      // Le fichier lui-même est retiré du stockage (au mieux : ne bloque pas si cela échoue).
+      const repere = '/establishment-photos/';
+      const i = deleteTarget.url.indexOf(repere);
+      if (i >= 0) {
+        await supabase.storage.from('establishment-photos').remove([deleteTarget.url.slice(i + repere.length).split('?')[0]]);
+      }
       toast.success('Photo supprimée');
       setDeleteTarget(null);
       loadPhotos();
@@ -150,8 +158,13 @@ export default function EstablishmentGallerySection({ establishmentId, pendingPh
               {photos.map(photo => (
                 <div key={photo.id} className="relative group rounded-[8px] overflow-hidden" style={{ aspectRatio: '4/3' }}>
                   <img loading="lazy" decoding="async" src={photo.url} alt={photo.caption} className="w-full h-full object-cover" />
-                  <div className="absolute inset-0 bg-black/0 group-hover:bg-black/50 transition-colors flex items-center justify-center gap-3 opacity-0 group-hover:opacity-100">
-                    <button onClick={() => setDeleteTarget(photo)}
+                  {/* Bouton Supprimer : sur téléphone et tablette (pas de survol possible), il est
+                      toujours visible en haut à droite. Avant (09/12/2026, retour d'un gérant), il
+                      n'apparaissait qu'au survol de la souris : impossible à toucher sur mobile. */}
+                  <div className="absolute inset-0 pointer-events-none transition-colors [@media(hover:hover)]:group-hover:bg-black/50" />
+                  <div className="absolute top-2 right-2 transition-opacity opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100">
+                    <button type="button" onClick={() => setDeleteTarget(photo)}
+                      aria-label="Supprimer cette photo"
                       className="w-9 h-9 rounded-full bg-black/60 text-white flex items-center justify-center hover:bg-red-600 transition-colors">
                       <Trash2 size={16} />
                     </button>
@@ -176,7 +189,7 @@ export default function EstablishmentGallerySection({ establishmentId, pendingPh
                 {pendingPhotos.map((p, i) => (
                   <div key={i} className="relative rounded-[8px] overflow-hidden" style={{ aspectRatio: '4/3' }}>
                     <img loading="lazy" decoding="async" src={p.preview} alt="" className="w-full h-full object-cover" />
-                    <button onClick={() => removePending(i)}
+                    <button type="button" onClick={() => removePending(i)}
                       className="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/60 text-white flex items-center justify-center hover:bg-red-600 transition-colors">
                       <span className="text-sm font-bold">&times;</span>
                     </button>
