@@ -28,11 +28,36 @@ export const FORMAT_FICHE = 'passnavigay-fiche-v1';
 export const EQUIPEMENTS = [
   'Terrasse', 'Petit-déjeuner', 'Brunch', 'Café', 'Options végé', 'Cocktails', 'Bière', 'Vin',
   'Musique live', 'Adapté enfants', 'Groupes', 'Animaux acceptés', 'Réservation', 'Livraison',
-  'À emporter', 'Sur place', 'Accessible PMR', 'Parking', 'CB acceptée',
+  'À emporter', 'Sur place', 'Accessible PMR', 'Parking', 'CB acceptée', 'Toilettes',
 ];
-/** Garde seulement les équipements connus (rubrique « Bon à savoir »). */
+
+/** Infos « Bon à savoir » écrites par le gérant lui-même (demande de Kévin, 09/12/2026). */
+export const PERSO_MAX = 10;
+export const PERSO_LONGUEUR_MAX = 40;
+
+/** Nettoie une info personnalisée : espaces superflus retirés, longueur limitée. */
+export function nettoyerInfoPerso(t: string): string {
+  return t.replace(/\s+/g, ' ').trim().slice(0, PERSO_LONGUEUR_MAX);
+}
+
+/**
+ * Rubrique « Bon à savoir » lue depuis la base : les équipements de la liste (dans l'ordre
+ * de la liste), puis les infos personnalisées du gérant (au plus PERSO_MAX, sans doublon).
+ * La base applique les mêmes limites (migration 97).
+ */
 export function normaliserEquipements(v: unknown): string[] {
-  return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && EQUIPEMENTS.includes(x)) : [];
+  if (!Array.isArray(v)) return [];
+  const textes = v.filter((x): x is string => typeof x === 'string');
+  const connus = EQUIPEMENTS.filter((e) => textes.includes(e));
+  const vus = new Set(connus.map((e) => e.toLowerCase()));
+  const perso: string[] = [];
+  for (const t of textes) {
+    const n = nettoyerInfoPerso(t);
+    if (!n || vus.has(n.toLowerCase()) || perso.length >= PERSO_MAX) continue;
+    vus.add(n.toLowerCase());
+    perso.push(n);
+  }
+  return [...connus, ...perso];
 }
 
 const JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { MapPin, Phone, Globe, Heart, Share2, Calendar, Tag, CreditCard as Edit, ChevronLeft, ChevronRight, X, Clock, Map,
-  Sun, Coffee, Leaf, Beer, Wine, Music, Baby, Users, Dog, CalendarCheck, Truck, Instagram, Facebook, ShoppingBag, Utensils, Accessibility, Car, Wallet, Martini, Check, BadgeCheck, type LucideIcon } from 'lucide-react';
+  Sun, Coffee, Leaf, Beer, Wine, Music, Baby, Users, Dog, CalendarCheck, Truck, Instagram, Facebook, ShoppingBag, Utensils, Accessibility, Car, Wallet, Martini, BadgeCheck, Bath, Info, type LucideIcon } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../contexts/AuthContext';
@@ -22,7 +22,7 @@ const AMENITY_ICONS: Record<string, LucideIcon> = {
   'Options végé': Leaf, 'Cocktails': Martini, 'Bière': Beer, 'Vin': Wine, 'Musique live': Music,
   'Adapté enfants': Baby, 'Groupes': Users, 'Animaux acceptés': Dog, 'Réservation': CalendarCheck,
   'Livraison': Truck, 'À emporter': ShoppingBag, 'Sur place': Utensils, 'Accessible PMR': Accessibility,
-  'Parking': Car, 'CB acceptée': Wallet,
+  'Parking': Car, 'CB acceptée': Wallet, 'Toilettes': Bath,
 };
 
 /**
@@ -479,19 +479,6 @@ export default function EstablishmentDetail() {
           </button>
         </div>
 
-        {/* Bouton « Réserver » : lien de réservation collé par le gérant (migration 96). */}
-        {lienExterne(establishment.reservation_url) && (
-          <a
-            href={lienExterne(establishment.reservation_url)}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() => track('outbound_click', { kind: 'reservation' }, establishment.id)}
-            className="btn-primary w-full sm:w-auto justify-center inline-flex items-center gap-2"
-          >
-            <CalendarCheck size={18} /> Réserver
-          </a>
-        )}
-
         {/* Fiche entièrement visible par tout le monde (décision Kevin, juillet 2026) :
             la description, les contacts et les photos ne sont plus réservés aux Pro —
             c'est ce qui fait exister la fiche pour les visiteurs ET pour Google.
@@ -529,12 +516,27 @@ export default function EstablishmentDetail() {
           </div>
         )}
 
+        {/* Bouton « Réserver » : lien de réservation collé par le gérant (migration 96).
+            Placé sous les liens téléphone / site / réseaux (demande de Kévin, 09/12/2026). */}
+        {lienExterne(establishment.reservation_url) && (
+          <a
+            href={lienExterne(establishment.reservation_url)}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => track('outbound_click', { kind: 'reservation' }, establishment.id)}
+            className="btn-primary w-full sm:w-auto justify-center inline-flex items-center gap-2"
+          >
+            <CalendarCheck size={18} /> Réserver
+          </a>
+        )}
+
         {establishment.amenities && establishment.amenities.length > 0 && (
           <div>
             <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-3">Bon à savoir</h2>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               {establishment.amenities.map((a) => {
-                const Icon = AMENITY_ICONS[a] || Check;
+                // Info personnalisée du gérant : icône « i » (09/12/2026).
+                const Icon = AMENITY_ICONS[a] || Info;
                 return (
                   <div key={a} className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300 bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded-input px-3 py-2">
                     <Icon size={16} className="text-primary shrink-0" />

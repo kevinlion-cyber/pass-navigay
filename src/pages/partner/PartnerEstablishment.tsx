@@ -454,7 +454,7 @@ export default function PartnerEstablishment() {
             <Info size={16} className="text-gray-400" />
             Bon à savoir
           </h2>
-          <p className="text-sm text-gray-500 mb-4">Cochez ce que vous proposez : ces informations s'affichent sur votre fiche.</p>
+          <p className="text-sm text-gray-500 mb-4">Cochez ce que vous proposez, ou ajoutez vos propres infos : elles s'affichent sur votre fiche.</p>
           <BonASavoir valeur={amenities} onChange={setAmenities} />
         </div>
 
