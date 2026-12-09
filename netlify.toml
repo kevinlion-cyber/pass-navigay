@@ -43,6 +43,10 @@
   path = "/establishment/*"
   function = "seo"
 
+[[edge_functions]]
+  path = "/agenda/*"
+  function = "seo"
+
 # Protections standard du navigateur (point M9 de l'audit, 24/11/2026).
 # Volontairement prudentes : rien qui puisse bloquer Google Maps, Supabase ou Stripe.
 #  - le site ne peut pas être affiché dans une page tierce (anti « clickjacking ») ;
