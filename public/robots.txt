@@ -6,5 +6,6 @@ Disallow: /messages
 Disallow: /favorites
 Disallow: /profile/settings
 Disallow: /auth/
+Disallow: /desinscription
 
 Sitemap: https://passnavigay.com/sitemap.xml
