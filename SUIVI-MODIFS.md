@@ -415,3 +415,12 @@ Aucune migration, aucune fonction Supabase. Fonction Netlify `seo` (edge) et `in
 - Pas de date de mise à jour (`lastmod`) dans le plan du site : la table `establishments` n'a pas de colonne `updated_at`.
 - Tests : `deno check` ; fonction exécutée localement avec des données factices (événement, fiche, identifiant invalide, sitemap ; nom contenant `</script>` bien neutralisé) ; build.
 - Retour arrière : remettre `netlify/edge-functions/seo.ts`, `netlify.toml` et `index.html` de la version précédente.
+
+### R45 — Tests automatiques des parcours clés (09/12/2026)
+Aucune migration, aucune fonction, aucun changement du site (outil de développement seulement : aucun effet sur le poids ou la vitesse).
+- Outil : Playwright (`@playwright/test`, dépendance de développement), `playwright.config.ts`, commande `npm run test:parcours`.
+- `tests/parcours/faux-supabase.ts` : faux Supabase intercepté dans le navigateur de test (3 lieux, 1 promotion, profils visiteur / gratuit / Premium / admin). Il note les lectures interdites : visiteur qui lit `public_profiles`, `select=*` sur `establishments`, non-Premium qui lit la table `promotions`.
+- `tests/parcours/parcours.spec.ts` : 10 parcours, joués sur mobile et ordinateur (20 tests) — accueil, fiche, promotion visiteur / Premium, administration (visiteur → connexion, gratuit → refus, admin → double authentification), page partenaires (sans « Montpellier »), CGU, page Membres réservée aux Premium ; échec aussi en cas d'erreur JavaScript.
+- `.github/workflows/verification.yml` : nouveau contrôle « Parcours clés (navigateur) » sur chaque demande de modification ; rapport téléchargeable 7 jours en cas d'échec.
+- Vérification de l'efficacité : une faille volontaire (promotion lue dans la table complète par un visiteur) fait bien échouer le test, puis a été retirée.
+- Ajouter un test à chaque nouvelle fonction importante. Retour arrière : supprimer le job `parcours` du workflow.
