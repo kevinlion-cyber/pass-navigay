@@ -464,7 +464,7 @@ async function evenementMeta(id: string, context: any): Promise<Response> {
     eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
     eventStatus: "https://schema.org/EventScheduled",
     location: {
-      "@type": "Place", name: lieu?.name || ville || "Lieu communiqué sur Pass Navigay",
+      "@type": "Place", name: lieu?.name || (ev.address || "").split(",")[0].trim() || ville || "Lieu communiqué sur Pass Navigay",
       address: { "@type": "PostalAddress", streetAddress: (ev.address || lieu?.address) || undefined, postalCode: lieu?.postal_code || undefined, addressLocality: ville || undefined, addressCountry: "FR" },
     },
     image: [img],
