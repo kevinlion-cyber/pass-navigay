@@ -633,6 +633,9 @@ Rapport d'audit complet : document « Audit initial PassNavigay » (Claude Docs)
   `rappels_renouvellement` (5 ans). Avis supprimé par un admin : l'auteur est prévenu avec le motif
   (`notifier-avis-supprime`, JWT activé, admin aal2 ; `avis_supprimes.auteur_informe_le`). Suppression d'un compte
   pour manquement : `admin-delete-account` avec `motif` prévient le membre (sans motif : pas d'e-mail).
+* **Bon à savoir personnalisable** (migration 97, 09/12/2026) : `amenities` = cases de la liste `EQUIPEMENTS` + jusqu'à 10
+  infos écrites par le gérant (40 caractères) ; nettoyé par le déclencheur `trg_bon_a_savoir_sur`. Ne jamais filtrer
+  `amenities` sur la seule liste à la lecture (cela effacerait les infos du gérant) : utiliser `normaliserEquipements`.
 * **Recherche** : `src/lib/recherche.ts` (`motifRecherche`) pour tout filtre `or(...)` construit avec un texte tapé.
 * **Correctifs du test d'intrusion** (migration 95, 02/12/2026) : site web d'une fiche limité à http(s) par la base
   (`pn_site_web_sur`, « www.site.fr » complété en https://) et jamais affiché autrement (`src/lib/liens.ts` :

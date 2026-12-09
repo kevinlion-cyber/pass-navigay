@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { fichesPhotoUrl, fetchFichesPhoto, ImageAdmin } from '../../lib/fichesPhoto';
 import { X, MapPin, Phone, Globe, Map, Heart, Share2,
-  Sun, Coffee, Leaf, Beer, Wine, Music, Baby, Users, Dog, CalendarCheck, Truck, ShoppingBag, Utensils, Accessibility, Car, Wallet, Martini, Check, type LucideIcon } from 'lucide-react';
+  Sun, Coffee, Leaf, Beer, Wine, Music, Baby, Users, Dog, CalendarCheck, Truck, ShoppingBag, Utensils, Accessibility, Car, Wallet, Martini, Info, Bath, type LucideIcon } from 'lucide-react';
 import { useCategories } from '../../contexts/CategoriesContext';
 import type { CategoryKey } from '../../lib/types';
 import StarRating from '../../components/ui/StarRating';
@@ -33,7 +33,7 @@ const AMENITY_ICONS: Record<string, LucideIcon> = {
   'Options végé': Leaf, 'Cocktails': Martini, 'Bière': Beer, 'Vin': Wine, 'Musique live': Music,
   'Adapté enfants': Baby, 'Groupes': Users, 'Animaux acceptés': Dog, 'Réservation': CalendarCheck,
   'Livraison': Truck, 'À emporter': ShoppingBag, 'Sur place': Utensils, 'Accessible PMR': Accessibility,
-  'Parking': Car, 'CB acceptée': Wallet,
+  'Parking': Car, 'CB acceptée': Wallet, 'Toilettes': Bath,
 };
 
 const photoUrl = (name: string, w = 1000) => fichesPhotoUrl({ name, w });
@@ -140,7 +140,7 @@ export default function FichePreviewModal({ data, open, onClose }: { data: Fiche
               <h2 className="text-sm font-semibold text-gray-900 dark:text-white mb-2">Bon à savoir</h2>
               <div className="grid grid-cols-2 gap-2">
                 {data.amenities.map((a) => {
-                  const Icon = AMENITY_ICONS[a] || Check;
+                  const Icon = AMENITY_ICONS[a] || Info;
                   return (
                     <div key={a} className="flex items-center gap-2 text-xs text-gray-700 dark:text-gray-300 bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded-input px-2.5 py-1.5">
                       <Icon size={14} className="text-primary shrink-0" />
