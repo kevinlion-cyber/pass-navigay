@@ -365,3 +365,12 @@ Rapport d'audit, section 7 (stockage et téléversements). Migration `92_limites
 - **Limites des dossiers publics** : images seulement (JPEG, PNG, WebP) ; 5 Mo (photos de profil, logos, bannières, photos d'établissement, d'événement, de promo) ; 10 Mo (`site-assets`, `place-photos`, alimentés par l'admin).
 - **Images plus légères** : recadrages enregistrés en JPEG qualité 0,82 au lieu de 0,9 (≈ 30 % plus légers) ; nouvelle fonction `reduireImage()` (`src/lib/recadrage.ts`) pour les photos envoyées sans recadrage — galerie Premium (1 600 px max) et logo du formulaire d'établissement (600 px, types limités).
 - Tests : migration sur base locale ; `reduireImage` dans Chrome (photo 4 000 × 3 000 → 1 600 × 1 200 en JPEG ; petite photo gardée telle quelle) ; typecheck, lint, build.
+
+### R38 — Fiche : bouton « Réserver » déplacé, « Bon à savoir » personnalisable, « Toilettes » (09/12/2026)
+Demande de Kévin (exemple : fiche Velours d'âme). Migration `97_bon_a_savoir_perso.sql` (retour arrière en tête du fichier). Aucune fonction à redéployer.
+- **Bouton « Réserver »** (`EstablishmentDetail.tsx`) : placé sous la ligne téléphone / site web / Instagram / Facebook (avant : sous l'adresse, au-dessus de la description).
+- **« Toilettes »** ajouté à la liste `EQUIPEMENTS` (`src/lib/importFiche.ts`), icône baignoire (pas d'icône « toilettes » dans la version de lucide utilisée).
+- **Infos personnalisées** (`BonASavoir.tsx`) : champ « Ajouter une info » + bouton Ajouter (ou Entrée), pastilles retirables d'une croix ; 10 au plus, 40 caractères chacune ; texte égal à une info de la liste = la case est cochée. Disponible pour le gérant (Mon établissement), l'admin (fiche dans Établissements) et l'inscription Pros. Sur la fiche publique, icône « i ».
+- `normaliserEquipements()` garde désormais les infos personnalisées (avant : seules celles de la liste, le reste était effacé à l'enregistrement). L'import de fiche (`fiche.json`) n'accepte toujours que la liste.
+- Base (migration 97) : déclencheur `trg_bon_a_savoir_sur` qui nettoie `establishments.amenities` (textes seulement, caractères invisibles retirés, 40 caractères, sans doublon, 40 infos au plus). Le texte est affiché par React (jamais interprété comme du HTML).
+- Tests : migration sur base locale (lancée deux fois ; nettoyage d'espaces, doublons, nombre, texte trop long, retour à la ligne, valeur non texte ; fiches existantes inchangées : 0 à nettoyer) ; logique de `normaliserEquipements` ; typecheck, lint, build. Non testé dans le navigateur.
