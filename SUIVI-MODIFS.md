@@ -457,3 +457,8 @@ Demande de Kévin (e-mail jugé pas assez attractif). Fonction `prospection` à 
 - Texte proposé réécrit avec Kévin (accroche « vos clients vous ont repéré », Free Pass / Pass Pro, appel à l'action, signature et téléphone), sans « label » ni « vérifié » ni mention de la mairie.
 - Pas d'informations sur les gérants ou dirigeants : seules les données de la fiche sont utilisées (voir explication à Kévin, RGPD).
 - Tests : fonction avec faux services (objet et message personnalisés, gras, HTML saisi échappé, `reply_to`, bouton placé) ; rendu de l'e-mail vérifié en image ; parcours (28) ; typecheck, lint, build.
+
+### R50 — Logo dans l'en-tête des e-mails aux établissements (10/12/2026)
+Demande de Kévin. Fonction `prospection` à redéployer ; aucune mise en ligne du site (image déjà publiée : `public/icon-192.png`).
+- En-tête violet : logo (boussole) dans un rond blanc au-dessus de « Pass Navigay », image `https://passnavigay.com/icon-192.png` (24 Ko), 88 px, texte de remplacement « PassNavigay ».
+- Test : rendu de l'e-mail vérifié en image.

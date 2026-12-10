@@ -81,7 +81,7 @@ function corpsHtml(nom: string, message: string, bouton: Bouton, lienDesinscript
     .map((p) => (/^\{bouton\}$/i.test(p) ? boutonHtml : `<p style="margin:0 0 14px">${enGras(esc(p))}</p>`)).join("");
   return `<div style="background:#f4f4f7;padding:32px 12px;font-family:-apple-system,'Segoe UI',Roboto,Arial,sans-serif;">
   <div style="max-width:520px;margin:0 auto;background:#fff;border-radius:16px;overflow:hidden;border:1px solid #ececf1;">
-    <div style="background:#7B2D8B;padding:26px 32px;text-align:center;"><div style="font-size:21px;font-weight:700;color:#fff;">Pass&nbsp;Navigay</div><div style="font-size:12px;color:#e9d4f0;margin-top:3px;">L'annuaire des lieux LGBT-friendly</div></div>
+    <div style="background:#7B2D8B;padding:24px 32px;text-align:center;"><div style="display:inline-block;background:#ffffff;border-radius:50%;padding:2px;line-height:0;margin-bottom:10px;"><img src="${SITE}/icon-192.png" width="88" height="88" alt="PassNavigay" style="display:block;width:88px;height:88px;border:0;border-radius:50%;"></div><div style="font-size:21px;font-weight:700;color:#fff;">Pass&nbsp;Navigay</div><div style="font-size:12px;color:#e9d4f0;margin-top:3px;">L'annuaire des lieux LGBT-friendly</div></div>
     <div style="padding:32px;color:#1a1a2e;font-size:15px;line-height:1.6;">
       <p style="margin:0 0 14px">Bonjour <strong>${esc(nom)}</strong>,</p>
       ${paragraphes}
