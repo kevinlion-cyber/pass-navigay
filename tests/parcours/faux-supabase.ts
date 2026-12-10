@@ -110,6 +110,16 @@ export async function brancher(page: Page, type: Profil, options: { doubleAuth?:
       if (cle.startsWith('legal_') && cle !== 'legal_custom_pages') return liste([{ key: cle, value: '# Conditions générales d’utilisation\n\nTexte de test.' }]);
       return liste([]);
     }
+    if (chemin.endsWith('/public_profiles')) {
+      // Profil d'un autre membre : sans réponses sensibles dans la vue (migration 101).
+      return liste([{ id: 'm2', username: 'alex', prenom: 'Alex', nom: 'D', is_premium: true, questionnaire_completed: true,
+        sensitive_consent_at: null, profile_visibility: { orientation: true, pronouns: true }, orientation: null, pronouns: null,
+        gender_identity: null, looking_for: null, gallery_urls: [], created_at: '2026-11-01T00:00:00Z' }]);
+    }
+    if (chemin.endsWith('/rpc/profil_reponses_sensibles')) {
+      journal.appels.push('profil_reponses_sensibles');
+      return repondre(type === 'premium' ? { orientation: 'Gay', pronouns: 'il', gender_identity: null, looking_for: null } : {});
+    }
     if (chemin.endsWith('/rpc/desinscrire_email')) {
       const corps = req.postDataJSON() as { p_empreinte?: string; p_jeton?: string } | null;
       return repondre(corps?.p_jeton === 'b'.repeat(64));

@@ -473,3 +473,13 @@ Partenariats associations (offre « premier mois de Premium offert aux adhérent
 - `allow_promotion_codes: true` sur la session Stripe Checkout Premium : la page de paiement Stripe affiche « Ajouter un code promotionnel ». Rien côté Pass Pro.
 - Codes créés dans Stripe : coupon de 6,69 € « une fois » (premier mois offert en mensuel ; 6,69 € de réduction en annuel), codes promotionnels par association, limités aux premières commandes.
 - Rétractation : `retractation-premium` calcule déjà d'après `amount_paid`, donc réduction comprise.
+
+### R53 — Réponses sensibles lisibles une fiche à la fois, limite de 50 profils par jour (10/12/2026)
+Mesure de l'analyse d'impact (consultation anormale de profils). Décisions de Kévin : 50 profils / jour, pronoms retirés de la liste des membres. Migration `101_reponses_sensibles.sql` (s'arrête sans rien changer si la vue en production n'a pas les colonnes attendues), aucune fonction à redéployer.
+- Constat : un compte Premium pouvait lire en masse, par la vue `public_profiles`, l'identité de genre, les pronoms, l'orientation et « ce que je recherche » de tous les membres consentants qui les rendaient visibles.
+- Vue `public_profiles` : ces quatre colonnes ne sont plus remplies que pour le membre lui-même et les admins (mêmes colonnes, même ordre : rien ne casse côté site).
+- `profil_reponses_sensibles(id)` : mêmes règles qu'avant (lecteur Premium, consentement, visibilité par question, blocage) ; chaque profil consulté est noté (`consultations_profils`, une ligne par jour) ; au-delà de 50 profils différents par jour, `{limite: true}` et une ligne dans `consultations_anormales` ; rouvrir un profil déjà vu ne compte pas.
+- Site : `ProfilePublic` lit ces réponses par la fonction et affiche un message si la limite est atteinte ; `Members` : filtre « Pronoms » retiré ; Admin → Signalements → **Consultations anormales** (`admin_consultations_anormales`, `admin_traiter_consultation_anormale`).
+- Conservation : journal 90 jours, alertes traitées 1 an (`pn-purge-consultations`, 4 h 50 UTC, ajoutée à Admin → Santé). `docs/CONSERVATION-DONNEES.md` mis à jour.
+- Tests : base locale (vue vide en liste pour un Premium, fonction : Premium / gratuit / sans consentement / bloqué / soi-même / admin, 50 profils puis refus, profil déjà vu toujours lisible, alerte et traitement, droits anon) ; parcours (30 tests, dont l'ouverture d'un profil par un Premium) ; typecheck, lint, build.
+- Retour arrière : `audit/correctifs/101_reponses_sensibles_retour.sql` (remet la vue de la migration 69).

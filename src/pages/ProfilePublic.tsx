@@ -68,6 +68,9 @@ export default function ProfilePublic() {
   const [loading, setLoading] = useState(true);
   const [authGateOpen, setAuthGateOpen] = useState(false);
   const [premiumGateOpen, setPremiumGateOpen] = useState(false);
+  // Réponses sensibles (identité de genre, pronoms, orientation, recherche) : lues une fiche à la fois
+  // par profil_reponses_sensibles() (migration 101), avec une limite de 50 profils par jour.
+  const [limiteAtteinte, setLimiteAtteinte] = useState(false);
   // Photos de galerie : adresses temporaires (dossier privé, migration 89).
   const galerie = useGalerie(profile?.gallery_urls);
 
@@ -88,7 +91,23 @@ export default function ProfilePublic() {
       supabase.rpc('avis_du_membre', { p_user: userId!, p_limite: 5 }),
     ]);
 
-    if (profileRes.data) setProfile(profileRes.data as Profile);
+    if (profileRes.data) {
+      let lu = profileRes.data as Profile;
+      setLimiteAtteinte(false);
+      const { data: sensibles } = await supabase.rpc('profil_reponses_sensibles', { p_id: userId! });
+      if (sensibles && typeof sensibles === 'object') {
+        const r = sensibles as Partial<Pick<Profile, 'gender_identity' | 'pronouns' | 'orientation' | 'looking_for'>> & { limite?: boolean };
+        if (r.limite) setLimiteAtteinte(true);
+        lu = {
+          ...lu,
+          gender_identity: r.gender_identity ?? lu.gender_identity,
+          pronouns: r.pronouns ?? lu.pronouns,
+          orientation: r.orientation ?? lu.orientation,
+          looking_for: r.looking_for ?? lu.looking_for,
+        };
+      }
+      setProfile(lu);
+    }
     if (favRes.data) {
       const establishments = favRes.data
         .map((f) => f.establishment as unknown as Establishment)
@@ -220,6 +239,12 @@ export default function ProfilePublic() {
 
             {vis.pronouns && profile.pronouns && (
               <p className="text-[13px] text-gray-400 mt-1">{profile.pronouns}</p>
+            )}
+
+            {limiteAtteinte && (
+              <p className="text-[12px] text-gray-400 mt-2 max-w-xs mx-auto">
+                Tu as consulté beaucoup de profils aujourd'hui : certaines réponses du questionnaire sont masquées jusqu'à demain, pour protéger les membres.
+              </p>
             )}
 
             {profile.bio && (

@@ -37,7 +37,6 @@ export default function Members() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [search, setSearch] = useState('');
   const [rechercheEnvoyee, setRechercheEnvoyee] = useState('');
-  const [pronounsFilter, setPronounsFilter] = useState('all');
   const [cityFilter, setCityFilter] = useState('all');
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   // Visiteur sans compte : même fenêtre Premium (mensuel / annuel) que pour un membre
@@ -65,7 +64,6 @@ export default function Members() {
       .neq('account_type', 'pro')
       .order('created_at', { ascending: false })
       .range(depart, depart + PAR_PAGE - 1);
-    if (pronounsFilter !== 'all') q = q.eq('pronouns', pronounsFilter);
     if (cityFilter !== 'all') q = q.eq('city', cityFilter);
     const m = motifRecherche(rechercheEnvoyee);
     if (m) {
@@ -84,7 +82,7 @@ export default function Members() {
       liste: profils.map((p) => ({ ...p, favorites_count: favMap.get(p.id) ?? 0 })),
       count: count ?? 0,
     };
-  }, [pronounsFilter, cityFilter, rechercheEnvoyee]);
+  }, [cityFilter, rechercheEnvoyee]);
 
   useEffect(() => {
     let annule = false;
@@ -135,9 +133,6 @@ export default function Members() {
 
   // Choix proposés dans les filtres : tirés des membres déjà affichés (le filtrage
   // lui-même est fait par la base, sur tous les membres).
-  const pronounsList = Array.from(
-    new Set([...members.map((m) => m.pronouns), pronounsFilter !== 'all' ? pronounsFilter : null].filter(Boolean))
-  ).sort() as string[];
   const cities = Array.from(
     new Set([...members.map((m) => m.city), cityFilter !== 'all' ? cityFilter : null].filter(Boolean))
   ).sort() as string[];
@@ -155,7 +150,7 @@ export default function Members() {
           Membres
         </h1>
         <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-          {total ?? 0} membre{(total ?? 0) !== 1 ? 's' : ''} {isPremium && (rechercheEnvoyee || pronounsFilter !== 'all' || cityFilter !== 'all') ? 'trouvé' + ((total ?? 0) !== 1 ? 's' : '') : 'inscrit' + ((total ?? 0) !== 1 ? 's' : '')}
+          {total ?? 0} membre{(total ?? 0) !== 1 ? 's' : ''} {isPremium && (rechercheEnvoyee || cityFilter !== 'all') ? 'trouvé' + ((total ?? 0) !== 1 ? 's' : '') : 'inscrit' + ((total ?? 0) !== 1 ? 's' : '')}
         </p>
       </div>
 
@@ -216,14 +211,6 @@ export default function Members() {
             </button>
           )}
         </div>
-        {pronounsList.length > 0 && (
-          <FilterDropdown
-            label="Pronoms"
-            value={pronounsFilter}
-            options={[{ value: 'all', label: 'Tous' }, ...pronounsList.map((p) => ({ value: p, label: p }))]}
-            onChange={setPronounsFilter}
-          />
-        )}
         {cities.length > 0 && (
           <FilterDropdown
             label="Ville"
