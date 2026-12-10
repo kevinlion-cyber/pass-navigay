@@ -6,6 +6,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { REPORT_REASONS } from '../../lib/moderation';
 import { useSearchParams } from 'react-router-dom';
 import AdminSignalementsAvis from '../../components/admin/AdminSignalementsAvis';
+import AdminConsultationsAnormales from '../../components/admin/AdminConsultationsAnormales';
 
 // Signalements de membres (E4, 24/11/2026). Lecture et traitement réservés aux
 // admins par la base. Les « preuves » sont les derniers messages échangés entre
@@ -38,8 +39,10 @@ export default function AdminReports() {
   const { profile } = useAuth();
   // Deux rubriques : membres signalés (E4) et avis signalés par les gérants (migration 93).
   const [params, setParams] = useSearchParams();
-  const vue: 'membres' | 'avis' = params.get('onglet') === 'avis' ? 'avis' : 'membres';
+  const onglet = params.get('onglet');
+  const vue: 'membres' | 'avis' | 'consultations' = onglet === 'avis' ? 'avis' : onglet === 'consultations' ? 'consultations' : 'membres';
   const [avisOuverts, setAvisOuverts] = useState(0);
+  const [consultations, setConsultations] = useState(0);
   const [tab, setTab] = useState<Tab>('open');
   const [reports, setReports] = useState<Report[]>([]);
   const [loading, setLoading] = useState(true);
@@ -103,10 +106,10 @@ export default function AdminReports() {
         </button>
       </div>
       <div className="flex gap-4 border-b border-light-border dark:border-dark-border">
-        {([['membres', `Membres signalés${openCount ? ` (${openCount})` : ''}`], ['avis', `Avis signalés${avisOuverts ? ` (${avisOuverts})` : ''}`]] as const).map(([cle, label]) => (
+        {([['membres', `Membres signalés${openCount ? ` (${openCount})` : ''}`], ['avis', `Avis signalés${avisOuverts ? ` (${avisOuverts})` : ''}`], ['consultations', `Consultations anormales${consultations ? ` (${consultations})` : ''}`]] as const).map(([cle, label]) => (
           <button
             key={cle}
-            onClick={() => setParams(cle === 'avis' ? { onglet: 'avis' } : {})}
+            onClick={() => setParams(cle === 'membres' ? {} : { onglet: cle })}
             className={`pb-2 text-sm font-medium border-b-2 -mb-px transition-colors ${vue === cle ? 'border-primary text-primary' : 'border-transparent text-gray-500 hover:text-gray-900 dark:hover:text-white'}`}
           >
             {label}
@@ -114,7 +117,8 @@ export default function AdminReports() {
         ))}
       </div>
 
-      {vue === 'avis' ? <AdminSignalementsAvis /> : (<>
+      {vue === 'consultations' && <AdminConsultationsAnormales onCompte={setConsultations} />}
+      {vue === 'consultations' ? null : vue === 'avis' ? <AdminSignalementsAvis /> : (<>
       <p className="text-sm text-gray-500">
         Un membre en a signalé un autre. Le membre signalé n’est pas prévenu. Pour supprimer un compte, passez par la rubrique Membres.
       </p>

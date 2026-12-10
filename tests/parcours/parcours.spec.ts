@@ -116,6 +116,17 @@ test.describe('Membre Premium', () => {
   });
 });
 
+test.describe('Réponses sensibles (migration 101)', () => {
+  test('un Premium voit les réponses visibles en ouvrant un profil, lues une fiche à la fois', async ({ page }) => {
+    const erreurs = surveillerErreurs(page);
+    const journal = await brancher(page, 'premium');
+    await page.goto('/profil/m2');
+    await expect(page.getByText('il', { exact: true })).toBeVisible();
+    expect(journal.appels).toContain('profil_reponses_sensibles');
+    expect(erreurs).toEqual([]);
+  });
+});
+
 test.describe('Administrateur', () => {
   test("la double authentification est exigée avant d'entrer", async ({ page }) => {
     await brancher(page, 'admin');

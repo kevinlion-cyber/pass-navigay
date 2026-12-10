@@ -1,6 +1,6 @@
 # Durées de conservation des données — Pass Navigay
 
-Mis à jour le 09/12/2026 (prospection, migration 99) ; créé le 29/11/2026 (audit externe, constat A13). Document de travail technique : il décrit
+Mis à jour le 10/12/2026 (consultations de profils, migration 101) ; créé le 29/11/2026 (audit externe, constat A13). Document de travail technique : il décrit
 ce que fait réellement le site. **Il ne remplace pas une relecture juridique** (politique de
 confidentialité, registre des traitements, analyse d'impact), qui reste à faire.
 
@@ -26,6 +26,8 @@ Netlify (site), Stripe (paiements), Resend (e-mails), HubSpot (fichier clients p
 | Fichier HubSpot (membres Premium et établissements Pro payants : nom, e-mail, formule, dates) | Relation client | Intérêt légitime (clients) | Tant que la personne a un compte | — | Effacement HubSpot demandé à la suppression du compte (migrations 81, 86) |
 | File d'envoi HubSpot (`hubspot_sync`) | Technique | Intérêt légitime | Lignes d'effacement terminées : **30 jours** | Effacement fait | `pn-purge-conservation` (migration 90) |
 | Événements (publiés par les établissements ou l'admin) | Agenda | Intérêt légitime | **30 jours** après la fin de l'événement (masqués dès la fin) | Fin de l'événement | `purge-evenements` chaque nuit (migration 98) |
+| Journal des consultations de profils (`consultations_profils` : membre, profil consulté, jour) | Limiter la collecte des réponses sensibles (50 profils / jour) | Intérêt légitime (sécurité des membres) | **90 jours** | Jour de consultation | `pn-purge-consultations` (migration 101) |
+| Consultations anormales (`consultations_anormales`) | Alerte et modération | Intérêt légitime | **1 an** après traitement | Traitement par un admin | `pn-purge-consultations` (migration 101) |
 | Liste des désinscrits des e-mails aux établissements (`desinscriptions_emails` : **empreinte** sha256 de l'adresse, jamais l'adresse) | Respecter l'opposition à la prospection | Obligation légale (art. L34-5 CPCE, art. 21 RGPD) | Sans limite (preuve de l'opposition) | Désinscription | Migration 99 |
 | Journal des e-mails aux établissements (`envois_prospection` : admin, cible, objet, nombre) | Traçabilité de la prospection | Intérêt légitime | **3 ans** | Envoi | `pn-purge-envois-prospection` (migration 99) |
 | Compteurs anti-abus (`limites_debit`, empreinte de l'adresse IP, jamais en clair) | Sécurité, protection des services | Intérêt légitime | **24 heures** | Création | `pn_limite` et `pn-purge-conservation` (migration 90) |
