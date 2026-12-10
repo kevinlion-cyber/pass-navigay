@@ -25,6 +25,8 @@ import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 
 const SITE = "https://passnavigay.com";
 const EXPEDITEUR = "Pass Navigay <bonjour@passnavigay.com>";
+// Les réponses des établissements arrivent directement chez Kévin (secret facultatif PROSPECTION_REPONSE).
+const REPONSE = Deno.env.get("PROSPECTION_REPONSE") || "kevin.lion@passnavigay.com";
 const MAX_PAR_ENVOI = Math.max(1, Math.min(2000, Number(Deno.env.get("PROSPECTION_MAX_PAR_ENVOI")) || 60));
 
 const cors = {
@@ -58,17 +60,32 @@ function nettoyer(f: unknown): Required<Filtres> {
 }
 
 interface Bouton { url: string; libelle: string }
+interface Fiche { nom: string; id: string; ids: string[]; ville: string; sousCategorie: string }
+
+// Personnalisation (10/12/2026) : {nom}, {ville} et {categorie} sont remplacés pour chaque fiche,
+// dans l'objet comme dans le message. **texte** = texte en gras.
+function personnaliser(texte: string, f: Fiche): string {
+  return texte
+    .replace(/\{nom\}/gi, f.nom)
+    .replace(/\{ville\}/gi, f.ville || "votre ville")
+    .replace(/\{categorie\}/gi, (f.sousCategorie || "établissement").toLowerCase());
+}
+const enGras = (htmlEchappe: string) => htmlEchappe.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+const sansGras = (texte: string) => texte.replace(/\*\*(.+?)\*\*/g, "$1");
 
 function corpsHtml(nom: string, message: string, bouton: Bouton, lienDesinscription: string): string {
+  const boutonHtml = `<div style="text-align:center;margin:22px 0 24px;"><a href="${bouton.url}" style="display:inline-block;background:#7B2D8B;color:#fff;text-decoration:none;padding:13px 30px;border-radius:10px;font-weight:600;">${esc(bouton.libelle)}</a></div>`;
+  // Une ligne {bouton} place le bouton à cet endroit du message ; sinon il vient à la fin.
+  const avecPlace = /^\s*\{bouton\}\s*$/im.test(message);
   const paragraphes = message.split(/\n{2,}|\n/).map((p) => p.trim()).filter(Boolean)
-    .map((p) => `<p style="margin:0 0 14px">${esc(p)}</p>`).join("");
+    .map((p) => (/^\{bouton\}$/i.test(p) ? boutonHtml : `<p style="margin:0 0 14px">${enGras(esc(p))}</p>`)).join("");
   return `<div style="background:#f4f4f7;padding:32px 12px;font-family:-apple-system,'Segoe UI',Roboto,Arial,sans-serif;">
   <div style="max-width:520px;margin:0 auto;background:#fff;border-radius:16px;overflow:hidden;border:1px solid #ececf1;">
     <div style="background:#7B2D8B;padding:26px 32px;text-align:center;"><div style="font-size:21px;font-weight:700;color:#fff;">Pass&nbsp;Navigay</div><div style="font-size:12px;color:#e9d4f0;margin-top:3px;">L'annuaire des lieux LGBT-friendly</div></div>
     <div style="padding:32px;color:#1a1a2e;font-size:15px;line-height:1.6;">
       <p style="margin:0 0 14px">Bonjour <strong>${esc(nom)}</strong>,</p>
       ${paragraphes}
-      <div style="text-align:center;margin:26px 0;"><a href="${bouton.url}" style="display:inline-block;background:#7B2D8B;color:#fff;text-decoration:none;padding:13px 30px;border-radius:10px;font-weight:600;">${esc(bouton.libelle)}</a></div>
+      ${avecPlace ? "" : boutonHtml}
     </div>
     <div style="padding:16px 32px;border-top:1px solid #f0f0f4;color:#9090a0;font-size:12px;line-height:1.5;text-align:center;">
       Cet e-mail vous est envoyé par IDKL (SASU), 47 rue Vivienne, 75002 Paris, éditeur de Pass Navigay, parce que votre établissement est référencé sur passnavigay.com.<br>
@@ -79,7 +96,11 @@ function corpsHtml(nom: string, message: string, bouton: Bouton, lienDesinscript
 }
 
 function corpsTexte(nom: string, message: string, bouton: Bouton, lienDesinscription: string): string {
-  return `Bonjour ${nom},\n\n${message.trim()}\n\n${bouton.libelle} : ${bouton.url}\n\n--\nCet e-mail vous est envoyé par IDKL (SASU), 47 rue Vivienne, 75002 Paris, éditeur de Pass Navigay, parce que votre établissement est référencé sur passnavigay.com.\nNe plus recevoir nos e-mails : ${lienDesinscription}`;
+  const lienTexte = `${bouton.libelle} : ${bouton.url}`;
+  const corps = /^\s*\{bouton\}\s*$/im.test(message)
+    ? sansGras(message.trim()).replace(/^\s*\{bouton\}\s*$/gim, lienTexte)
+    : `${sansGras(message.trim())}\n\n${lienTexte}`;
+  return `Bonjour ${nom},\n\n${corps}\n\n--\nCet e-mail vous est envoyé par IDKL (SASU), 47 rue Vivienne, 75002 Paris, éditeur de Pass Navigay, parce que votre établissement est référencé sur passnavigay.com.\nNe plus recevoir nos e-mails : ${lienDesinscription}`;
 }
 
 Deno.serve(async (req: Request) => {
@@ -101,7 +122,7 @@ Deno.serve(async (req: Request) => {
     if (!f.statuts.length) return json({ error: "Choisissez au moins un statut" }, 400);
 
     // Fiches ciblées.
-    let q = svc.from("establishments").select("id, name, category, subcategory, city_slug, is_pro, owner_id, contact_email, outreach_sent_at");
+    let q = svc.from("establishments").select("id, name, category, subcategory, city, city_slug, is_pro, owner_id, contact_email, outreach_sent_at");
     if (f.categories.length) q = q.in("category", f.categories);
     if (f.sous_categories.length) q = q.in("subcategory", f.sous_categories);
     if (f.villes.length) q = q.in("city_slug", f.villes);
@@ -121,14 +142,15 @@ Deno.serve(async (req: Request) => {
       (p ?? []).forEach((x: { id: string; email: string | null }) => { if (x.email) adresseCompte[x.id] = x.email; });
     }
     const brut = retenues
-      .map((e) => ({ id: e.id as string, nom: e.name as string, email: ((e.owner_id && adresseCompte[e.owner_id]) || e.contact_email || "").trim().toLowerCase() }))
+      .map((e) => ({ id: e.id as string, nom: e.name as string, ville: (e.city as string | null) ?? "", sousCategorie: (e.subcategory as string | null) ?? "", email: ((e.owner_id && adresseCompte[e.owner_id]) || e.contact_email || "").trim().toLowerCase() }))
       .filter((d) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email));
 
     // Dédoublonnage (une adresse = un e-mail, au nom de la première fiche) et désinscriptions.
-    const parAdresse = new Map<string, { nom: string; id: string; ids: string[] }>();
+    const parAdresse = new Map<string, Fiche>();
     for (const d of brut) {
       const deja = parAdresse.get(d.email);
-      if (deja) deja.ids.push(d.id); else parAdresse.set(d.email, { nom: d.nom, id: d.id, ids: [d.id] });
+      if (deja) deja.ids.push(d.id);
+      else parAdresse.set(d.email, { nom: d.nom, id: d.id, ids: [d.id], ville: d.ville, sousCategorie: d.sousCategorie });
     }
     const { data: prep, error: eP } = await svc.rpc("pn_preparer_destinataires", { p_emails: [...parAdresse.keys()] });
     if (eP) throw eP;
@@ -150,11 +172,12 @@ Deno.serve(async (req: Request) => {
 
     const lien = (l: { empreinte: string; jeton: string }) => `${SITE}/desinscription?h=${l.empreinte}&t=${l.jeton}`;
     const bouton = (idFiche: string): Bouton => revendication
-      ? { url: `${SITE}/revendiquer/${idFiche}`, libelle: "Revendiquer ma page" }
+      ? { url: `${SITE}/revendiquer/${idFiche}`, libelle: "Revendiquer ma fiche gratuitement" }
       : { url: `${SITE}/pros`, libelle: "Découvrir Pass Navigay Pro" };
-    const courriel = (to: string, fiche: { nom: string; id: string }, l: { empreinte: string; jeton: string }) => ({
-      from: EXPEDITEUR, to: [to], subject: sujet,
-      html: corpsHtml(fiche.nom, message, bouton(fiche.id), lien(l)), text: corpsTexte(fiche.nom, message, bouton(fiche.id), lien(l)),
+    const courriel = (to: string, fiche: Fiche, l: { empreinte: string; jeton: string }) => ({
+      from: EXPEDITEUR, to: [to], reply_to: REPONSE, subject: personnaliser(sujet, fiche).replace(/[\r\n]+/g, " ").slice(0, 200),
+      html: corpsHtml(fiche.nom, personnaliser(message, fiche), bouton(fiche.id), lien(l)),
+      text: corpsTexte(fiche.nom, personnaliser(message, fiche), bouton(fiche.id), lien(l)),
       headers: { "List-Unsubscribe": `<${lien(l)}>` },
     });
 
@@ -162,7 +185,7 @@ Deno.serve(async (req: Request) => {
       if (!moi.email) return json({ error: "Votre compte n'a pas d'adresse e-mail" }, 400);
       const { data: p } = await svc.rpc("pn_preparer_destinataires", { p_emails: [moi.email] });
       const l = (p ?? [])[0];
-      const exemple = destinataires[0] ? parAdresse.get(destinataires[0].email)! : { nom: "Nom de l'établissement", id: "exemple" };
+      const exemple = destinataires[0] ? parAdresse.get(destinataires[0].email)! : { nom: "Nom de l'établissement", id: "exemple", ids: [], ville: "", sousCategorie: "" };
       const r = await fetch("https://api.resend.com/emails", {
         method: "POST", headers: { Authorization: `Bearer ${cleResend}`, "Content-Type": "application/json" },
         body: JSON.stringify(courriel(moi.email, exemple, l)),

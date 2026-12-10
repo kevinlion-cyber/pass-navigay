@@ -448,3 +448,12 @@ Constat de Kévin : les visites augmentent mais personne ne s'inscrit. Migration
 - **Étapes d'inscription** (`trackEtapeInscription`, événement `register_start` avec `payload.etape`, déjà autorisé par `track`) : `invitation_vue` (InscriptionGateModal), `ouverture`, `pseudo`, `email`, `code_envoye`, `code_erreur`, `erreur_creation` (Register.tsx) ; `register_complete` inchangé.
 - **Admin → Statistiques** : carte « Parcours d'inscription » (`ParcoursInscription.tsx`, fonction de base `admin_parcours_inscription(jours)`, admin aal2) : visites de personnes / de robots, visites à une seule page, chaque étape en nombre et en % des visites, comptes créés jamais confirmés (code e-mail non saisi).
 - Tests : fonction de base sur base locale (sessions robots exclues, étapes comptées une fois par visite, refus hors admin) ; parcours (28 tests) ; typecheck, lint, build.
+
+### R49 — E-mail de revendication plus commercial, personnalisé (10/12/2026)
+Demande de Kévin (e-mail jugé pas assez attractif). Fonction `prospection` à redéployer, aucune migration.
+- Personnalisation par fiche dans l'objet et le message : `{nom}`, `{ville}`, `{categorie}` (sous-catégorie en minuscules ; valeurs par défaut « votre ville », « établissement »). Retours à la ligne retirés de l'objet.
+- `**texte**` = gras (après échappement, donc sans risque d'injection HTML) ; une ligne `{bouton}` place le bouton à cet endroit, sinon il reste à la fin (version texte : le lien à la même place).
+- Bouton de revendication : « Revendiquer ma fiche gratuitement ». Réponses vers `kevin.lion@passnavigay.com` (`reply_to`, secret facultatif `PROSPECTION_REPONSE`).
+- Texte proposé réécrit avec Kévin (accroche « vos clients vous ont repéré », Free Pass / Pass Pro, appel à l'action, signature et téléphone), sans « label » ni « vérifié » ni mention de la mairie.
+- Pas d'informations sur les gérants ou dirigeants : seules les données de la fiche sont utilisées (voir explication à Kévin, RGPD).
+- Tests : fonction avec faux services (objet et message personnalisés, gras, HTML saisi échappé, `reply_to`, bouton placé) ; rendu de l'e-mail vérifié en image ; parcours (28) ; typecheck, lint, build.
