@@ -438,10 +438,10 @@ async function ficheMeta(key: string, byId: boolean, context: any): Promise<Resp
 interface Ev {
   id: string; title: string; description: string | null; event_date: string; end_date: string | null;
   address: string | null; custom_city: string | null; price: number | null; is_free: boolean | null;
-  image_url: string | null; ticket_url: string | null;
+  image_url: string | null; ticket_url: string | null; created_at: string | null;
   establishment: { id: string; slug: string | null; name: string; city: string; address: string | null; postal_code: string | null } | null;
 }
-const EV_FIELDS = "id,title,description,event_date,end_date,address,custom_city,price,is_free,image_url,ticket_url,establishment:establishments(id,slug,name,city,address,postal_code)";
+const EV_FIELDS = "id,title,description,event_date,end_date,address,custom_city,price,is_free,image_url,ticket_url,created_at,establishment:establishments(id,slug,name,city,address,postal_code)";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const jourFr = (iso: string) => new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", weekday: "long", day: "numeric", month: "long" }).format(new Date(iso));
 
@@ -471,9 +471,14 @@ async function evenementMeta(id: string, context: any): Promise<Response> {
     organizer: lieu ? { "@type": "Organization", name: lieu.name, url: SITE + ficheUrl(lieu) } : { "@type": "Organization", name: "Pass Navigay", url: SITE },
   };
   if (ev.end_date) ld.endDate = ev.end_date;
+  // Champs conseillés par Google (Search Console, 10/12/2026) : « performer » = qui anime l'événement
+  // (inconnu en base : l'établissement organisateur, sinon Pass Navigay) ; « validFrom » = date de mise
+  // en ligne de l'événement (entrée / billets disponibles dès sa publication).
+  ld.performer = { "@type": "Organization", name: lieu?.name || "Pass Navigay" };
+  const disponibleDes = ev.created_at || ev.event_date;
   if (ev.description) ld.description = snippet(ev.description, 300);
-  if (ev.is_free) { ld.isAccessibleForFree = true; ld.offers = { "@type": "Offer", price: 0, priceCurrency: "EUR", url: ev.ticket_url || canonical, availability: "https://schema.org/InStock" }; }
-  else if (ev.price && ev.price > 0) ld.offers = { "@type": "Offer", price: ev.price, priceCurrency: "EUR", url: ev.ticket_url || canonical, availability: "https://schema.org/InStock" };
+  if (ev.is_free) { ld.isAccessibleForFree = true; ld.offers = { "@type": "Offer", price: 0, priceCurrency: "EUR", url: ev.ticket_url || canonical, availability: "https://schema.org/InStock", validFrom: disponibleDes }; }
+  else if (ev.price && ev.price > 0) ld.offers = { "@type": "Offer", price: ev.price, priceCurrency: "EUR", url: ev.ticket_url || canonical, availability: "https://schema.org/InStock", validFrom: disponibleDes };
   const head = `<meta property="og:type" content="website">
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}">
 <meta property="og:url" content="${esc(canonical)}"><meta property="og:image" content="${esc(img)}"><meta property="og:site_name" content="Pass Navigay">
