@@ -462,3 +462,8 @@ Demande de Kévin (e-mail jugé pas assez attractif). Fonction `prospection` à 
 Demande de Kévin. Fonction `prospection` à redéployer ; aucune mise en ligne du site (image déjà publiée : `public/icon-192.png`).
 - En-tête violet : logo (boussole) dans un rond blanc au-dessus de « Pass Navigay », image `https://passnavigay.com/icon-192.png` (24 Ko), 88 px, texte de remplacement « PassNavigay ».
 - Test : rendu de l'e-mail vérifié en image.
+
+### R51 — Événements : champs conseillés par Google (10/12/2026)
+Alerte Search Console « Données structurées Événements » (non critique) : `performer` et `offers.validFrom` manquants.
+- `netlify/edge-functions/seo.ts` : `performer` = établissement organisateur (sinon Pass Navigay), la base ne connaissant pas l'artiste ; `offers.validFrom` = date de création de l'événement (sinon sa date). `created_at` ajouté à la lecture.
+- Tests : `deno check` ; fonction exécutée avec données factices (JSON-LD contient `performer` et `validFrom`).
