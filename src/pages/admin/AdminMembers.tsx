@@ -5,12 +5,21 @@ import { supabase } from '../../lib/supabase';
 import type { Profile } from '../../lib/types';
 import MemberSidebar from './MemberSidebar';
 import ConfirmModal from '../../components/admin/ConfirmModal';
+import { motifRecherche } from '../../lib/recherche';
+
+// Fiches gérées par chaque compte (10/12/2026) : un « pro » est un compte qui gère au
+// moins un établissement (establishments.owner_id). Sert à distinguer les membres
+// utilisateurs des comptes d'établissement dans la liste.
+type FicheGeree = { id: string; name: string; is_pro: boolean | null };
 
 export default function AdminMembers() {
   const [members, setMembers] = useState<Profile[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [premiumFilter, setPremiumFilter] = useState('all');
+  const [typeFilter, setTypeFilter] = useState<'all' | 'membre' | 'pro'>('all');
+  const [fichesParCompte, setFichesParCompte] = useState<Record<string, FicheGeree[]>>({});
+  const [proCount, setProCount] = useState(0);
   const [cityFilter, setCityFilter] = useState('all');
   const [cities, setCities] = useState<string[]>([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -23,11 +32,27 @@ export default function AdminMembers() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
+      // Comptes qui gèrent au moins une fiche.
+      const { data: fiches, error: errFiches } = await supabase
+        .from('establishments').select('id, name, is_pro, owner_id').not('owner_id', 'is', null);
+      if (errFiches) throw errFiches;
+      const parCompte: Record<string, FicheGeree[]> = {};
+      for (const f of (fiches || []) as (FicheGeree & { owner_id: string })[]) {
+        if (!f.owner_id) continue;
+        (parCompte[f.owner_id] ||= []).push({ id: f.id, name: f.name, is_pro: f.is_pro });
+      }
+      setFichesParCompte(parCompte);
+      const idsPros = Object.keys(parCompte);
+      setProCount(idsPros.length);
+
       let query = supabase.from('profiles').select('*', { count: 'exact' }).order('created_at', { ascending: false });
       if (premiumFilter === 'premium') query = query.eq('is_premium', true);
       if (premiumFilter === 'free') query = query.eq('is_premium', false);
       if (cityFilter !== 'all') query = query.eq('city', cityFilter);
-      if (search) query = query.or(`username.ilike.%${search}%,email.ilike.%${search}%,prenom.ilike.%${search}%,nom.ilike.%${search}%`);
+      if (typeFilter === 'pro') query = query.in('id', idsPros.length ? idsPros : ['00000000-0000-0000-0000-000000000000']);
+      if (typeFilter === 'membre' && idsPros.length) query = query.not('id', 'in', `(${idsPros.join(',')})`);
+      const m = motifRecherche(search);
+      if (m) query = query.or(`username.ilike.${m},email.ilike.${m},prenom.ilike.${m},nom.ilike.${m}`);
 
       const { data, count } = await query;
       setMembers((data as Profile[]) || []);
@@ -35,11 +60,13 @@ export default function AdminMembers() {
 
       const { count: pc } = await supabase.from('profiles').select('*', { count: 'exact', head: true }).eq('is_premium', true);
       setPremiumCount(pc ?? 0);
-    } catch { /* handled */ }
+    } catch {
+      toast.error('Impossible de charger les membres.');
+    }
     setLoading(false);
-  }, [cityFilter, premiumFilter, search]);
+  }, [cityFilter, premiumFilter, typeFilter, search]);
 
-  useEffect(() => { load(); }, [premiumFilter, cityFilter, search, load]);
+  useEffect(() => { load(); }, [load]);
 
   useEffect(() => {
     supabase.from('profiles').select('city').then(({ data }) => {
@@ -101,10 +128,16 @@ export default function AdminMembers() {
         <p className="text-sm text-gray-400">
           <span className="text-primary font-semibold">{premiumCount}</span> membres Premium sur{' '}
           <span className="text-gray-900 dark:text-white font-semibold">{totalCount}</span> total ({pct}%)
+          {' · '}<span className="text-gray-900 dark:text-white font-semibold">{proCount}</span> compte{proCount > 1 ? 's' : ''} pro (gérant au moins une fiche)
         </p>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
+        <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value as 'all' | 'membre' | 'pro')} aria-label="Type de compte" className="input-field bg-light-surface dark:bg-dark-surface border-light-border dark:border-dark-border text-gray-900 dark:text-white text-sm w-auto py-2">
+          <option value="all">Membres et pros</option>
+          <option value="membre">Membres utilisateurs</option>
+          <option value="pro">Pros (gèrent une fiche)</option>
+        </select>
         <select value={premiumFilter} onChange={(e) => setPremiumFilter(e.target.value)} className="input-field bg-light-surface dark:bg-dark-surface border-light-border dark:border-dark-border text-gray-900 dark:text-white text-sm w-auto py-2">
           <option value="all">Tous</option>
           <option value="premium">Premium</option>
@@ -137,6 +170,7 @@ export default function AdminMembers() {
                   <th className="py-3 px-3">Prénom</th>
                   <th className="py-3 px-3">Nom</th>
                   <th className="py-3 px-3">E-mail</th>
+                  <th className="py-3 px-3">Type</th>
                   <th className="py-3 px-3">Premium</th>
                   <th className="py-3 px-3">Vérifié</th>
                   <th className="py-3 px-3">Inscrit le</th>
@@ -154,6 +188,7 @@ export default function AdminMembers() {
                     <td className="py-2.5 px-3 text-gray-900 dark:text-white font-medium">{m.prenom || '-'}</td>
                     <td className="py-2.5 px-3 text-gray-900 dark:text-white font-medium">{m.nom || '-'}</td>
                     <td className="py-2.5 px-3 text-[13px] text-[#a0a0b0] max-w-[180px] truncate">{m.email || '-'}</td>
+                    <td className="py-2.5 px-3"><TypeCompte fiches={fichesParCompte[m.id]} /></td>
                     <td className="py-2.5 px-3">{m.is_premium ? <span className="badge-sponsor text-xs">Premium</span> : <span className="text-gray-500 text-xs">Gratuit</span>}</td>
                     <td className="py-2.5 px-3">
                       <button
@@ -190,6 +225,7 @@ export default function AdminMembers() {
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium text-gray-900 dark:text-white truncate">{m.prenom || ''} {m.nom || ''}</p>
                     <p className="text-xs text-gray-500 truncate">{m.email || '-'}</p>
+                    <div className="mt-1"><TypeCompte fiches={fichesParCompte[m.id]} /></div>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
                     {m.is_verified && <ShieldCheck size={14} className="text-emerald-500" />}
@@ -285,6 +321,22 @@ function CreateMemberModal({ onClose, onCreated }: { onClose: () => void; onCrea
           <button onClick={handleCreate} disabled={loading} className="flex-1 btn-primary text-sm py-2.5">{loading ? 'Création…' : 'Créer'}</button>
         </div>
       </div>
+    </div>
+  );
+}
+
+function TypeCompte({ fiches }: { fiches?: FicheGeree[] }) {
+  if (!fiches || fiches.length === 0) {
+    return <span className="text-gray-500 text-xs">Membre</span>;
+  }
+  const payant = fiches.some((f) => f.is_pro);
+  const noms = fiches.map((f) => f.name).join(', ');
+  return (
+    <div className="flex flex-col gap-0.5 min-w-0">
+      <span className={`w-fit ${payant ? 'badge-pro' : 'badge bg-gray-500/10 text-gray-500'}`}>
+        {payant ? 'Pro payant' : 'Pro gratuit'}
+      </span>
+      <span className="text-[11px] text-gray-500 max-w-[180px] truncate" title={noms}>{noms}</span>
     </div>
   );
 }

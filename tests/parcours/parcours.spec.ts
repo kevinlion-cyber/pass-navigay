@@ -145,6 +145,19 @@ test.describe('Administrateur', () => {
     expect(erreurs).toEqual([]);
   });
 
+  test('la liste des membres distingue les membres utilisateurs des pros', async ({ page }) => {
+    const erreurs = surveillerErreurs(page);
+    const journal = await brancher(page, 'admin', { doubleAuth: true });
+    await page.goto('/admin/membres');
+    await expect(page.getByText(/2\s+comptes pro/)).toBeVisible();
+    await expect(page.locator('text="Membre" >> visible=true').first()).toBeVisible();
+    await page.getByLabel('Type de compte').selectOption('pro');
+    await expect.poll(() => journal.appels.some((a) => a.includes('/profiles') && a.includes('id=in.%28pro1%2Cpro2%29'))).toBe(true);
+    await page.getByLabel('Type de compte').selectOption('membre');
+    await expect.poll(() => journal.appels.some((a) => a.includes('/profiles') && a.includes('id=not.in.%28pro1%2Cpro2%29'))).toBe(true);
+    expect(erreurs).toEqual([]);
+  });
+
   test("l'invitation à revendiquer est proposée depuis les revendications", async ({ page }) => {
     const erreurs = surveillerErreurs(page);
     const journal = await brancher(page, 'admin', { doubleAuth: true });

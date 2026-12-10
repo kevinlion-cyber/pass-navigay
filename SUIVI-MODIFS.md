@@ -483,3 +483,12 @@ Mesure de l'analyse d'impact (consultation anormale de profils). Décisions de K
 - Conservation : journal 90 jours, alertes traitées 1 an (`pn-purge-consultations`, 4 h 50 UTC, ajoutée à Admin → Santé). `docs/CONSERVATION-DONNEES.md` mis à jour.
 - Tests : base locale (vue vide en liste pour un Premium, fonction : Premium / gratuit / sans consentement / bloqué / soi-même / admin, 50 profils puis refus, profil déjà vu toujours lisible, alerte et traitement, droits anon) ; parcours (30 tests, dont l'ouverture d'un profil par un Premium) ; typecheck, lint, build.
 - Retour arrière : `audit/correctifs/101_reponses_sensibles_retour.sql` (remet la vue de la migration 69).
+
+### R54 — Admin → Membres : membres utilisateurs et pros distingués (10/12/2026)
+Demande de Kévin. Aucune migration, aucune fonction à redéployer (site seulement, environ 15 crédits Netlify).
+- Un « pro » = un compte qui gère au moins une fiche (`establishments.owner_id`, même lecture qu'Admin → Partenaires).
+- Nouvelle colonne **Type** : « Membre », ou « Pro payant » / « Pro gratuit » avec le nom de la ou des fiches gérées (aussi sur mobile).
+- Nouveau filtre : Membres et pros / Membres utilisateurs / Pros ; compteur « X comptes pro » dans l'encadré.
+- Au passage : la recherche utilise `motifRecherche` (une virgule ou une parenthèse tapée ne casse plus la liste) et une erreur de chargement affiche un message.
+- Tests : typecheck, lint, build ; parcours (32 tests, dont le nouveau « la liste des membres distingue les membres utilisateurs des pros »).
+- Retour arrière : annuler la demande GitHub (bouton « Revert »).
