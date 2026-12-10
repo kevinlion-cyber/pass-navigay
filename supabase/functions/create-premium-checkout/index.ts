@@ -183,6 +183,11 @@ Deno.serve(async (req: Request) => {
       customer: customerId,
       client_reference_id: user.id,
       line_items: [{ price: priceId, quantity: 1 }],
+      // Codes promo (10/12/2026, partenariats associations) : champ « Ajouter un code promotionnel »
+      // sur la page de paiement Stripe. Les codes se créent dans Stripe (coupon 6,69 € « une fois »
+      // = premier mois offert ; sur la formule annuelle, 6,69 € de réduction). La rétractation
+      // rembourse d'après le montant réellement payé (amount_paid), réduction comprise.
+      allow_promotion_codes: true,
       success_url: `${appUrl}/explorer?premium=success`,
       cancel_url: `${appUrl}/explorer?premium=cancelled`,
       metadata: { userId: user.id, billingInterval: intervalle, acceptation_id: preuve.id },
