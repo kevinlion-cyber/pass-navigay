@@ -3,6 +3,7 @@ import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianG
 import { Users, Eye, Building2, Search, TrendingUp, Globe, BadgeCheck, ArrowRight, UserPlus, Heart, Star, MessageCircle, Ticket, Phone, type LucideIcon } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { appareilNonCompte, setAppareilNonCompte } from '../../lib/analytics';
+import ParcoursInscription from '../../components/admin/ParcoursInscription';
 
 interface Overview {
   days: number;
@@ -185,6 +186,9 @@ export default function AdminAnalytics() {
               </div>
             )}
           </div>
+
+          {/* Parcours d'inscription (migration 100) */}
+          <ParcoursInscription days={days} />
 
           {/* Sources de trafic */}
           <div className="bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded-card p-6">

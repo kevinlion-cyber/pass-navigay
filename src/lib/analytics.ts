@@ -138,8 +138,19 @@ export function track(name: AnalyticsEvent, payload?: Record<string, unknown>, e
   envoyer(name, path, payload, establishmentId);
 }
 
+// Robots qui exécutent le site comme un navigateur (robot de rendu de Google, outils d'audit,
+// navigateurs pilotés) : jamais comptés comme des visiteurs (10/12/2026). Le serveur filtre aussi
+// d'après l'en-tête, mais certains robots ne s'annoncent pas assez clairement.
+const ROBOT_NAVIGATEUR = /bot|crawl|spider|google(other|-inspectiontool|-read-aloud|-extended)|headless|lighthouse|pagespeed|chrome-lighthouse|gtmetrix|pingdom|uptime|prerender|puppeteer|playwright|selenium/i;
+function estUnRobot(): boolean {
+  try {
+    if (navigator.webdriver) return true;
+    return ROBOT_NAVIGATEUR.test(navigator.userAgent || '');
+  } catch { return false; }
+}
+
 function envoyer(name: AnalyticsEvent, path: string, payload?: Record<string, unknown>, establishmentId?: string | null): void {
-  if (appareilNonCompte()) return;
+  if (appareilNonCompte() || estUnRobot()) return;
   try {
     const attr = getAttribution();
     const body = JSON.stringify({
@@ -167,5 +178,12 @@ function envoyer(name: AnalyticsEvent, path: string, payload?: Record<string, un
 }
 
 export const trackPageView = (): void => track('page_view');
+
+/** Étapes du parcours d'inscription (Admin → Statistiques, « Parcours d'inscription ») :
+ *  invitation_vue → ouverture → pseudo → email → code_envoye (compte créé) → register_complete.
+ *  code_erreur : code de vérification refusé. Anonyme, comme le reste des statistiques. */
+export type EtapeInscription = 'invitation_vue' | 'ouverture' | 'pseudo' | 'email' | 'code_envoye' | 'code_erreur' | 'erreur_creation';
+export const trackEtapeInscription = (etape: EtapeInscription, details: Record<string, string> = {}): void =>
+  track('register_start', { etape, ...details });
 export const trackSearch = (q: string): void => { const s = q.trim(); if (s.length >= 2) track('search', { q: s }); };
 export const trackEstablishmentView = (id: string): void => track('establishment_view', {}, id);

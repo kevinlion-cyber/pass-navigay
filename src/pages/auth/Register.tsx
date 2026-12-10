@@ -7,7 +7,7 @@ import CaseConsentement from '../../components/ui/CaseConsentement';
 import { useAuth } from '../../contexts/AuthContext';
 import { supabase } from '../../lib/supabase';
 import type { PlanType, BillingInterval } from '../../components/ui/PlanSelection';
-import { track } from '../../lib/analytics';
+import { track, trackEtapeInscription } from '../../lib/analytics';
 import { markWelcomeSeen } from '../../lib/welcome';
 
 type TunnelStep = 'chat' | 'verify';
@@ -78,6 +78,9 @@ export default function Register({ onDismiss, intro }: RegisterProps = {}) {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, animatingBot]);
 
+  // Parcours d'inscription : ouverture du formulaire (une fois par affichage de la page).
+  useEffect(() => { trackEtapeInscription('ouverture', { plan: selectedPlan }); }, [selectedPlan]);
+
   useEffect(() => {
     if (!animatingBot && chatStep !== 'done' && tunnelStep === 'chat') {
       inputRef.current?.focus();
@@ -113,6 +116,7 @@ export default function Register({ onDismiss, intro }: RegisterProps = {}) {
       }
       addUserMessage(value);
       setUsername(value);
+      trackEtapeInscription('pseudo');
       await addBotMessage(BOT_MESSAGES.usernameOk);
       await addBotMessage(BOT_MESSAGES.askEmail);
       setChatStep('email');
@@ -124,6 +128,7 @@ export default function Register({ onDismiss, intro }: RegisterProps = {}) {
       }
       addUserMessage(value);
       setEmail(value);
+      trackEtapeInscription('email');
       await addBotMessage(BOT_MESSAGES.emailOk);
       await addBotMessage(BOT_MESSAGES.askPassword);
       setChatStep('password');
@@ -149,6 +154,7 @@ export default function Register({ onDismiss, intro }: RegisterProps = {}) {
       const { error } = await signUp(email, value, username);
 
       if (error) {
+        trackEtapeInscription('erreur_creation');
         const isEmailError = error.toLowerCase().includes('email') || error.toLowerCase().includes('adresse');
         toast.error(error);
         if (isEmailError) {
@@ -159,6 +165,7 @@ export default function Register({ onDismiss, intro }: RegisterProps = {}) {
           await addBotMessage("Hmm, quelque chose n'a pas fonctionné. Réessaie.");
         }
       } else {
+        trackEtapeInscription('code_envoye', { plan: selectedPlan });
         await addBotMessage(BOT_MESSAGES.done);
         setChatStep('done');
         setTimeout(() => {
@@ -180,6 +187,7 @@ export default function Register({ onDismiss, intro }: RegisterProps = {}) {
     setVerifyLoading(false);
 
     if (error) {
+      trackEtapeInscription('code_erreur');
       toast.error(error);
       return;
     }

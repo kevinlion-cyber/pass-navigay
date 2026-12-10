@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { trackEtapeInscription } from '../../lib/analytics';
 import { X } from 'lucide-react';
 import BienvenueContenu from '../BienvenueContenu';
 import { useUserPlans } from '../../lib/userPlans';
@@ -23,6 +24,9 @@ export default function InscriptionGateModal({ open, onClose, redirect, intro }:
   // Les avantages de la formule Gratuite cochés « inclus » dans Admin → Tarifs.
   const { freeFeatures } = useUserPlans();
   const avantages = freeFeatures.filter((f) => f.included).map((f) => f.label);
+
+  // Parcours d'inscription : l'invitation à créer un compte a été vue.
+  useEffect(() => { if (open) trackEtapeInscription('invitation_vue'); }, [open]);
 
   useEffect(() => {
     if (!open) return;
