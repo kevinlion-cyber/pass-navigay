@@ -467,3 +467,9 @@ Demande de Kévin. Fonction `prospection` à redéployer ; aucune mise en ligne 
 Alerte Search Console « Données structurées Événements » (non critique) : `performer` et `offers.validFrom` manquants.
 - `netlify/edge-functions/seo.ts` : `performer` = établissement organisateur (sinon Pass Navigay), la base ne connaissant pas l'artiste ; `offers.validFrom` = date de création de l'événement (sinon sa date). `created_at` ajouté à la lecture.
 - Tests : `deno check` ; fonction exécutée avec données factices (JSON-LD contient `performer` et `validFrom`).
+
+### R52 — Codes promo au paiement Premium (10/12/2026)
+Partenariats associations (offre « premier mois de Premium offert aux adhérents »). Fonction `create-premium-checkout` à redéployer, aucune migration, aucune mise en ligne du site.
+- `allow_promotion_codes: true` sur la session Stripe Checkout Premium : la page de paiement Stripe affiche « Ajouter un code promotionnel ». Rien côté Pass Pro.
+- Codes créés dans Stripe : coupon de 6,69 € « une fois » (premier mois offert en mensuel ; 6,69 € de réduction en annuel), codes promotionnels par association, limités aux premières commandes.
+- Rétractation : `retractation-premium` calcule déjà d'après `amount_paid`, donc réduction comprise.
