@@ -138,8 +138,8 @@ test.describe('Administrateur', () => {
     const erreurs = surveillerErreurs(page);
     const journal = await brancher(page, 'admin', { doubleAuth: true });
     await page.goto('/admin/partenaires?type=revendication');
-    await expect(page.getByPlaceholder("Objet de l'e-mail")).toHaveValue('Votre établissement est sur Pass Navigay');
-    await expect(page.getByText('[Bouton : Revendiquer ma page]')).toBeVisible();
+    await expect(page.getByPlaceholder("Objet de l'e-mail")).toHaveValue('{nom}, vos clients vous ont repéré comme lieu LGBT-friendly');
+    await expect(page.getByText('[Bouton : Revendiquer ma fiche gratuitement]')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Envoyer à 8' })).toBeVisible();
     expect(journal.appels.some((a) => a.includes('"type":"revendication"') && a.includes('"statuts":["non_inscrit"]'))).toBe(true);
     expect(erreurs).toEqual([]);

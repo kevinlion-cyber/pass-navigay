@@ -18,8 +18,26 @@ interface Resume { fiches: number; adresses: number; desinscrits: number; destin
 type TypeEmail = 'presentation' | 'revendication';
 
 // Texte proposé pour l'invitation à revendiquer (modifiable avant l'envoi).
-const SUJET_REVENDICATION = 'Votre établissement est sur Pass Navigay';
-const MESSAGE_REVENDICATION = "Votre établissement est référencé sur Pass Navigay, l'annuaire des lieux accueillants pour la communauté LGBT+, partout en France.\n\nEn revendiquant votre page, gratuitement, vous pourrez compléter vos informations, ajouter vos photos, répondre aux avis et gagner en visibilité auprès de notre communauté.";
+// {nom}, {ville}, {categorie} : remplacés pour chaque fiche ; **texte** = gras (fonction prospection).
+const SUJET_REVENDICATION = '{nom}, vos clients vous ont repéré comme lieu LGBT-friendly';
+const MESSAGE_REVENDICATION = [
+  "Votre établissement figure déjà sur PassNavigay. Nous l'avons sélectionné parmi près de 900 lieux, grâce aux avis de vos clients : ils y décrivent un accueil bienveillant.",
+  "PassNavigay aide les personnes LGBTQIA+ à choisir où sortir, manger, dormir ou prendre soin d'elles, sans craindre d'être mal reçues. Une clientèle fidèle, qui revient et recommande les lieux où elle se sent bien.",
+  "Aujourd'hui, c'est nous qui avons rempli votre fiche. En la revendiquant, vous en prenez les commandes :",
+  "• **Free Pass, gratuit** : vos textes, votre bannière, vos informations pratiques toujours à jour, une réponse à chaque avis et le statut « engagé par la charte ».",
+  "• **Pass Pro, 69 € par mois sans engagement** : en plus, une galerie photos, vos événements et vos promotions mis en avant auprès des membres, et une meilleure place dans les résultats.",
+  "Revendiquer votre fiche ne prend que quelques minutes, sans carte bancaire. Cliquez simplement sur le bouton ci-dessous.",
+  "{bouton}",
+  "Une question ? Appelez-moi au 07 56 44 55 31 ou répondez simplement à cet e-mail.",
+  "Kevin Lion, fondateur de PassNavigay",
+].join('\n\n');
+const ANCIEN_SUJET = 'Votre établissement est sur Pass Navigay';
+
+/** Aperçu : variables remplacées par un exemple, **gras** affiché en gras. */
+function apercu(texte: string) {
+  const t = texte.replace(/\{nom\}/gi, '[nom]').replace(/\{ville\}/gi, '[ville]').replace(/\{categorie\}/gi, '[catégorie]');
+  return t.split(/\*\*(.+?)\*\*/g).map((morceau, i) => (i % 2 ? <strong key={i}>{morceau}</strong> : morceau));
+}
 
 const pill = (actif: boolean) =>
   `px-2.5 py-1 rounded-pill text-xs font-medium border transition-colors ${actif ? 'bg-primary/15 text-primary border-primary/40' : 'text-gray-500 border-light-border dark:border-dark-border hover:text-gray-900 dark:hover:text-white'}`;
@@ -53,7 +71,7 @@ export default function ProspectionEmails() {
   const choisirType = (t: TypeEmail) => {
     setType(t);
     // Texte proposé pour la revendication, seulement si rien n'a encore été écrit (ou si c'était ce texte).
-    if (t === 'revendication' && (!sujet.trim() || sujet === SUJET_REVENDICATION) && (!message.trim() || message === MESSAGE_REVENDICATION)) {
+    if (t === 'revendication' && (!sujet.trim() || sujet === SUJET_REVENDICATION || sujet === ANCIEN_SUJET) && (!message.trim() || message === MESSAGE_REVENDICATION)) {
       setSujet(SUJET_REVENDICATION); setMessage(MESSAGE_REVENDICATION);
     }
     if (t === 'presentation' && sujet === SUJET_REVENDICATION && message === MESSAGE_REVENDICATION) { setSujet(''); setMessage(''); }
@@ -105,6 +123,7 @@ export default function ProspectionEmails() {
   };
 
   const n = resume?.a_envoyer ?? 0;
+  const boutonApercu = `[Bouton : ${revendication ? 'Revendiquer ma fiche gratuitement' : 'Découvrir Pass Navigay Pro'}]`;
   const tropPourUnEnvoi = !revendication && !!resume && resume.destinataires > resume.max_par_envoi;
   const pret = !!sujet.trim() && !!message.trim() && statutsEffectifs.length > 0;
 
@@ -210,13 +229,20 @@ export default function ProspectionEmails() {
       <textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={6} maxLength={5000}
         placeholder="Votre message, au vouvoiement… (une ligne vide = un nouveau paragraphe). « Bonjour [nom de l'établissement] » est ajouté automatiquement."
         className={`${champ} resize-y`} />
+      <p className="text-[11px] text-gray-500 -mt-2">
+        Personnalisation, dans l'objet comme dans le message : <code>{'{nom}'}</code> = nom de l'établissement, <code>{'{ville}'}</code>, <code>{'{categorie}'}</code> (ex. « bar gay »).
+        Mettez un texte entre <code>**deux étoiles**</code> pour l'écrire en gras, et une ligne <code>{'{bouton}'}</code> pour placer le bouton (sinon il vient à la fin). Les réponses arrivent sur kevin.lion@passnavigay.com.
+      </p>
 
       {pret && (
         <div className="rounded-input border border-dashed border-light-border dark:border-dark-border p-3 text-xs text-gray-600 dark:text-gray-400 space-y-2">
           <p className="font-medium text-gray-800 dark:text-gray-200">Aperçu</p>
+          <p><span className="text-gray-500">Objet :</span> {apercu(sujet)}</p>
           <p>Bonjour <strong>[nom de l'établissement]</strong>,</p>
-          {message.split(/\n{2,}|\n/).map((p) => p.trim()).filter(Boolean).map((p, i) => <p key={i}>{p}</p>)}
-          <p className="text-primary">[Bouton : {revendication ? 'Revendiquer ma page' : 'Découvrir Pass Navigay Pro'}]</p>
+          {message.split(/\n{2,}|\n/).map((p) => p.trim()).filter(Boolean).map((p, i) => (
+            /^\{bouton\}$/i.test(p) ? <p key={i} className="text-primary">{boutonApercu}</p> : <p key={i}>{apercu(p)}</p>
+          ))}
+          {!/^\s*\{bouton\}\s*$/im.test(message) && <p className="text-primary">{boutonApercu}</p>}
           <p className="text-[11px] text-gray-500 border-t border-light-border dark:border-dark-border pt-2">
             Cet e-mail vous est envoyé par IDKL (SASU), 47 rue Vivienne, 75002 Paris, éditeur de Pass Navigay, parce que votre
             établissement est référencé sur passnavigay.com. <span className="underline">Ne plus recevoir nos e-mails</span>
